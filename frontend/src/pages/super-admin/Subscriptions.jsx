@@ -1,6 +1,9 @@
 import ModulePage from '../../components/ModulePage';
 import StatusBadge from '../../components/StatusBadge';
 import { subscriptionsService } from '../../services/moduleService';
+import { useCurrencyDisplay } from '../../context/CurrencyDisplayContext';
+import { useCurrencyRates } from '../../hooks/useCurrencyRates';
+import { formatCurrencyForDisplay } from '../../utils/currency';
 
 const formatDate = (value) => {
   if (!value) return '—';
@@ -8,6 +11,8 @@ const formatDate = (value) => {
 };
 
 export function Subscriptions() {
+  const { displayCurrency } = useCurrencyDisplay();
+  const { data: rates } = useCurrencyRates();
   return (
     <ModulePage
       title="Subscriptions"
@@ -18,7 +23,7 @@ export function Subscriptions() {
       columns={[
         { key: 'school', label: 'School', accessor: 'school', sortable: true },
         { key: 'plan', label: 'Plan', accessor: 'plan' },
-        { key: 'amount', label: 'Amount', render: (row) => `$${Number(row.amount || 0).toFixed(2)}/mo` },
+        { key: 'amount', label: 'Amount', render: (row) => `${formatCurrencyForDisplay(row.amount, row.currency, displayCurrency, rates)}/mo` },
         { key: 'billing_cycle', label: 'Billing', accessor: 'billing_cycle' },
         { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
         { key: 'next_billing', label: 'Next Billing', render: (row) => formatDate(row.next_billing) },

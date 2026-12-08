@@ -15,17 +15,15 @@ import ActivityFeed from '../../components/ActivityFeed';
 import SchoolNameWithBadge from '../../components/SchoolNameWithBadge';
 import { PageSkeleton } from '../../components/LoadingSkeleton';
 import { dashboardService } from '../../services/dashboardService';
+import { useCurrencyDisplay } from '../../context/CurrencyDisplayContext';
+import { useCurrencyRates } from '../../hooks/useCurrencyRates';
+import { convertCurrencyChartForDisplay, formatCurrencyBreakdownForDisplay } from '../../utils/currency';
 
 const EMPTY_CHART = { labels: [], datasets: [] };
 
-const formatCurrency = (value) => {
-  const num = Number(value) || 0;
-  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
-  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
-  return num.toLocaleString();
-};
-
 export function SuperAdminDashboard() {
+  const { displayCurrency } = useCurrencyDisplay();
+  const { data: rates } = useCurrencyRates();
   const { data, isLoading, isError } = useQuery({
     queryKey: ['super-admin-dashboard'],
     queryFn: () => dashboardService.getSuperAdminStats(),
@@ -74,12 +72,11 @@ export function SuperAdminDashboard() {
         <div className="col-sm-6 col-xl-3">
           <StatCard
             title="Monthly Recurring Revenue"
-            value={formatCurrency(stats.monthly_revenue)}
+            value={formatCurrencyBreakdownForDisplay(stats.monthly_revenue_by_currency, displayCurrency, rates)}
             icon={FiDollarSign}
-            prefix="$"
             color="secondary"
             delay={0.05}
-            trendLabel={`ARR $${formatCurrency(stats.arr)}`}
+            trendLabel={`ARR ${formatCurrencyBreakdownForDisplay(stats.arr_by_currency, displayCurrency, rates)}`}
           />
         </div>
         <div className="col-sm-6 col-xl-3">
@@ -123,9 +120,8 @@ export function SuperAdminDashboard() {
         <div className="col-6 col-md-4 col-xl-2">
           <StatCard
             title="Revenue MTD"
-            value={formatCurrency(stats.revenue_mtd)}
+            value={formatCurrencyBreakdownForDisplay(stats.revenue_mtd_by_currency, displayCurrency, rates)}
             icon={FiBriefcase}
-            prefix="$"
             color="primary"
             delay={0.3}
           />
@@ -259,7 +255,7 @@ export function SuperAdminDashboard() {
           >
             <h5 className="fw-bold mb-1">Revenue Trend</h5>
             <p className="text-muted small mb-3">Completed payment transactions — last 6 months</p>
-            <LineChart data={data?.revenue_chart ?? EMPTY_CHART} height={280} />
+            <LineChart data={convertCurrencyChartForDisplay(data?.revenue_chart ?? EMPTY_CHART, displayCurrency, rates)} height={280} />
           </motion.div>
         </div>
         <div className="col-lg-4">

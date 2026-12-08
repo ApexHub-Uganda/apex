@@ -38,6 +38,13 @@ class LibraryReportsView(APIView):
             start_date=parsed_start,
             end_date=parsed_end,
         )
+        data["currency"] = tenant.currency
+        data["rows"] = [
+            {**row, "currency": tenant.currency}
+            for row in data.get("rows") or []
+        ]
+        if "total_amount" in (data.get("totals") or {}):
+            data["totals"]["currency"] = tenant.currency
 
         if export_format == "csv":
             rows = data.get("rows") or []

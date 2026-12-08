@@ -92,6 +92,37 @@ def _monthly_sum_series(
     return [sum_by_month.get(key, 0.0) for key in _month_range_keys(months)]
 
 
+def _sum_by_currency(queryset, sum_field: str, currency_field: str = "currency") -> list[dict[str, Any]]:
+    rows = queryset.values(currency_field).annotate(total=Sum(sum_field)).order_by(currency_field)
+    return [
+        {
+            "currency": row.get(currency_field) or "USD",
+            "amount": float(row["total"] or 0),
+        }
+        for row in rows
+    ]
+
+
+def _monthly_sum_series_by_currency(
+    queryset,
+    date_field: str,
+    sum_field: str,
+    currency_field: str = "currency",
+    months: int = 6,
+) -> list[dict[str, Any]]:
+    currencies = queryset.order_by().values_list(currency_field, flat=True).distinct()
+    datasets = []
+    for currency in currencies:
+        currency_filter = {currency_field: currency}
+        datasets.append({
+            "label": currency or "USD",
+            "data": _monthly_sum_series(
+                queryset.filter(**currency_filter), date_field, sum_field, months,
+            ),
+        })
+    return datasets
+
+
 def _empty_chart(label: str, months: int = 6) -> dict[str, Any]:
     labels = _last_n_month_labels(months)
     return {
@@ -559,6 +590,7 @@ def get_school_detail(tenant_id: str) -> dict[str, Any]:
             "billing_cycle": sub.billing_cycle if sub else None,
             "monthly_amount": float(plan.price_monthly) if plan else 0.0,
             "yearly_amount": float(plan.price_yearly) if plan else 0.0,
+            "currency": plan.currency if plan else None,
             "current_period_end": sub.current_period_end.isoformat() if sub and sub.current_period_end else None,
             "trial_ends_at": sub.trial_ends_at.isoformat() if sub and sub.trial_ends_at else None,
             "feature_count": plan.features.filter(is_active=True).count() if plan else 0,
@@ -603,16 +635,18 @@ def get_platform_dashboard() -> dict[str, Any]:
     grace_count = active_subs_qs.filter(status="grace_period").count()
     expired_subs = subscriptions.filter(status="expired").count()
 
-    mrr = subscriptions.filter(status="active").aggregate(
-        total=Sum("plan__price_monthly"),
-    )["total"] or Decimal("0")
+    mrr_by_currency = _sum_by_currency(
+        subscriptions.filter(status="active"), "plan__price_monthly", "plan__currency",
+    )
+    mrr = mrr_by_currency[0]["amount"] if len(mrr_by_currency) == 1 else None
 
     completed_payments = PaymentTransaction.objects.filter(status="completed")
-    revenue_total = completed_payments.aggregate(total=Sum("amount"))["total"] or Decimal("0")
-
-    revenue_mtd = completed_payments.filter(created_at__gte=month_start).aggregate(
-        total=Sum("amount"),
-    )["total"] or Decimal("0")
+    revenue_total_by_currency = _sum_by_currency(completed_payments, "amount")
+    revenue_mtd_by_currency = _sum_by_currency(
+        completed_payments.filter(created_at__gte=month_start), "amount",
+    )
+    revenue_total = revenue_total_by_currency[0]["amount"] if len(revenue_total_by_currency) == 1 else None
+    revenue_mtd = revenue_mtd_by_currency[0]["amount"] if len(revenue_mtd_by_currency) == 1 else None
 
     failed_payments_30d = PaymentTransaction.objects.filter(
         status="failed", created_at__gte=thirty_days_ago,
@@ -645,12 +679,15 @@ def get_platform_dashboard() -> dict[str, Any]:
         1,
     )
 
-    avg_revenue_per_school = round(
-        float(revenue_total) / total_schools if total_schools else 0.0,
-        2,
+    avg_revenue_per_school = (
+        round(revenue_total / total_schools, 2)
+        if revenue_total is not None and total_schools
+        else None
     )
 
-    revenue_by_month = _monthly_sum_series(completed_payments, "created_at", "amount", 6)
+    revenue_by_month = _monthly_sum_series_by_currency(
+        completed_payments, "created_at", "amount", months=6,
+    )
     schools_by_month = _monthly_count_series(tenants, "created_at", 6)
     enrollment_by_month = _monthly_count_series(
         Student.objects.filter(is_deleted=False),
@@ -738,10 +775,17 @@ def get_platform_dashboard() -> dict[str, Any]:
             "active_subscriptions": active_sub_count,
             "trial_subscriptions": trial_count,
             "grace_period_subscriptions": grace_count,
-            "monthly_revenue": float(mrr),
-            "revenue_mtd": float(revenue_mtd),
-            "total_revenue": float(revenue_total),
-            "arr": float(mrr * 12),
+            "monthly_revenue": mrr,
+            "monthly_revenue_by_currency": mrr_by_currency,
+            "revenue_mtd": revenue_mtd,
+            "revenue_mtd_by_currency": revenue_mtd_by_currency,
+            "total_revenue": revenue_total,
+            "total_revenue_by_currency": revenue_total_by_currency,
+            "arr": mrr * 12 if mrr is not None else None,
+            "arr_by_currency": [
+                {"currency": item["currency"], "amount": item["amount"] * 12}
+                for item in mrr_by_currency
+            ],
             "total_students": total_students,
             "total_staff": total_staff,
             "active_users_24h": active_users_24h,
@@ -754,7 +798,7 @@ def get_platform_dashboard() -> dict[str, Any]:
         },
         "revenue_chart": {
             "labels": month_labels,
-            "datasets": [{"label": "Revenue ($)", "data": revenue_by_month}],
+            "datasets": revenue_by_month,
         },
         "schools_chart": {
             "labels": month_labels,
@@ -798,7 +842,8 @@ def get_plans_subscriptions_hub() -> dict[str, Any]:
     subscriptions = Subscription.objects.select_related("plan", "tenant")
 
     active_subs = subscriptions.filter(status="active")
-    mrr = active_subs.aggregate(total=Sum("plan__price_monthly"))["total"] or Decimal("0")
+    mrr_by_currency = _sum_by_currency(active_subs, "plan__price_monthly", "plan__currency")
+    mrr = mrr_by_currency[0]["amount"] if len(mrr_by_currency) == 1 else None
 
     plan_distribution = list(
         subscriptions.filter(status__in=["trial", "active", "grace_period"])
@@ -841,6 +886,7 @@ def get_plans_subscriptions_hub() -> dict[str, Any]:
             "slug": plan.slug,
             "price_monthly": float(plan.price_monthly),
             "price_yearly": float(plan.price_yearly),
+            "currency": plan.currency,
             "max_branches": plan.max_branches,
             "trial_days": plan.trial_days,
             "grace_period_days": plan.grace_period_days,
@@ -859,8 +905,14 @@ def get_plans_subscriptions_hub() -> dict[str, Any]:
             "trial_subscriptions": subscriptions.filter(status="trial").count(),
             "grace_period_subscriptions": subscriptions.filter(status="grace_period").count(),
             "expired_subscriptions": subscriptions.filter(status="expired").count(),
-            "mrr": float(mrr),
-            "arr": float(mrr * 12),
+            "mrr": mrr,
+            "arr": mrr * 12 if mrr is not None else None,
+            "currency": mrr_by_currency[0]["currency"] if len(mrr_by_currency) == 1 else None,
+            "mrr_by_currency": mrr_by_currency,
+            "arr_by_currency": [
+                {"currency": item["currency"], "amount": item["amount"] * 12}
+                for item in mrr_by_currency
+            ],
         },
         "plan_distribution": {
             "labels": [p["plan__name"] or "Unknown" for p in plan_distribution],
@@ -888,13 +940,19 @@ def get_billing_operations() -> dict[str, Any]:
     failed = transactions.filter(status="failed")
     pending = transactions.filter(status="pending")
 
-    revenue_total = completed.aggregate(total=Sum("amount"))["total"] or Decimal("0")
-    revenue_mtd = completed.filter(created_at__gte=month_start).aggregate(
-        total=Sum("amount"),
-    )["total"] or Decimal("0")
-    failed_amount_30d = failed.filter(created_at__gte=thirty_days_ago).aggregate(
-        total=Sum("amount"),
-    )["total"] or Decimal("0")
+    revenue_total_by_currency = _sum_by_currency(completed, "amount")
+    revenue_mtd_by_currency = _sum_by_currency(
+        completed.filter(created_at__gte=month_start), "amount",
+    )
+    failed_amount_30d_by_currency = _sum_by_currency(
+        failed.filter(created_at__gte=thirty_days_ago), "amount",
+    )
+    revenue_total = revenue_total_by_currency[0]["amount"] if len(revenue_total_by_currency) == 1 else None
+    revenue_mtd = revenue_mtd_by_currency[0]["amount"] if len(revenue_mtd_by_currency) == 1 else None
+    failed_amount_30d = (
+        failed_amount_30d_by_currency[0]["amount"]
+        if len(failed_amount_30d_by_currency) == 1 else None
+    )
 
     total_txn_30d = transactions.filter(created_at__gte=thirty_days_ago).count()
     failed_count_30d = failed.filter(created_at__gte=thirty_days_ago).count()
@@ -903,7 +961,7 @@ def get_billing_operations() -> dict[str, Any]:
         1,
     )
 
-    revenue_chart = _monthly_sum_series(completed, "created_at", "amount", 6)
+    revenue_chart = _monthly_sum_series_by_currency(completed, "created_at", "amount", months=6)
     failed_by_month = _monthly_count_series(failed, "created_at", 6)
 
     providers = list(PaymentProvider.objects.values(
@@ -937,17 +995,20 @@ def get_billing_operations() -> dict[str, Any]:
 
     return {
         "stats": {
-            "revenue_total": float(revenue_total),
-            "revenue_mtd": float(revenue_mtd),
+            "revenue_total": revenue_total,
+            "revenue_total_by_currency": revenue_total_by_currency,
+            "revenue_mtd": revenue_mtd,
+            "revenue_mtd_by_currency": revenue_mtd_by_currency,
             "failed_count_30d": failed_count_30d,
-            "failed_amount_30d": float(failed_amount_30d),
+            "failed_amount_30d": failed_amount_30d,
+            "failed_amount_30d_by_currency": failed_amount_30d_by_currency,
             "pending_count": pending.count(),
             "success_rate": success_rate,
             "active_providers": PaymentProvider.objects.filter(is_active=True).count(),
         },
         "revenue_chart": {
             "labels": month_labels,
-            "datasets": [{"label": "Collected ($)", "data": revenue_chart}],
+            "datasets": revenue_chart,
         },
         "failed_chart": {
             "labels": month_labels,
@@ -976,23 +1037,30 @@ def get_platform_analytics() -> dict[str, Any]:
     month_labels = _last_n_month_labels(6)
 
     subscriptions = Subscription.objects.select_related("plan")
-    mrr_by_month: list[float] = []
-    year_cursor, month_cursor = today.year, today.month
-    for _ in range(6):
-        period_end = date(year_cursor, month_cursor, 1)
-        if month_cursor == 12:
-            next_month = date(year_cursor + 1, 1, 1)
-        else:
-            next_month = date(year_cursor, month_cursor + 1, 1)
-        mrr = subscriptions.filter(
-            status="active",
-            current_period_start__lt=next_month,
-        ).aggregate(total=Sum("plan__price_monthly"))["total"] or Decimal("0")
-        mrr_by_month.insert(0, float(mrr))
-        month_cursor -= 1
-        if month_cursor <= 0:
-            month_cursor = 12
-            year_cursor -= 1
+    mrr_by_currency = _sum_by_currency(
+        subscriptions.filter(status="active"), "plan__price_monthly", "plan__currency",
+    )
+    mrr_datasets = []
+    currencies = subscriptions.filter(status="active").values_list("plan__currency", flat=True).distinct()
+    for currency in currencies:
+        amounts = []
+        year_cursor, month_cursor = today.year, today.month
+        for _ in range(6):
+            if month_cursor == 12:
+                next_month = date(year_cursor + 1, 1, 1)
+            else:
+                next_month = date(year_cursor, month_cursor + 1, 1)
+            mrr = subscriptions.filter(
+                status="active",
+                plan__currency=currency,
+                current_period_start__lt=next_month,
+            ).aggregate(total=Sum("plan__price_monthly"))["total"] or Decimal("0")
+            amounts.insert(0, float(mrr))
+            month_cursor -= 1
+            if month_cursor <= 0:
+                month_cursor = 12
+                year_cursor -= 1
+        mrr_datasets.append({"label": currency or "USD", "data": amounts})
 
     plan_distribution = list(
         subscriptions.filter(status__in=["trial", "active", "grace_period"])
@@ -1019,7 +1087,9 @@ def get_platform_analytics() -> dict[str, Any]:
     health = _get_system_health(0)
 
     completed_payments = PaymentTransaction.objects.filter(status="completed")
-    revenue_by_month = _monthly_sum_series(completed_payments, "created_at", "amount", 6)
+    revenue_by_month = _monthly_sum_series_by_currency(
+        completed_payments, "created_at", "amount", months=6,
+    )
     schools_by_month = _monthly_count_series(Tenant.objects.all(), "created_at", 6)
     enrollment_by_month = _monthly_count_series(
         Student.objects.filter(is_deleted=False),
@@ -1030,11 +1100,11 @@ def get_platform_analytics() -> dict[str, Any]:
     return {
         "revenue_chart": {
             "labels": month_labels,
-            "datasets": [{"label": "MRR ($)", "data": mrr_by_month}],
+            "datasets": mrr_datasets,
         },
         "payment_revenue_chart": {
             "labels": month_labels,
-            "datasets": [{"label": "Payments ($)", "data": revenue_by_month}],
+            "datasets": revenue_by_month,
         },
         "plan_distribution": {
             "labels": plan_labels,
@@ -1062,9 +1132,9 @@ def get_platform_analytics() -> dict[str, Any]:
             "total_schools": Tenant.objects.count(),
             "active_subscriptions": subscriptions.filter(status="active").count(),
             "total_students": Student.objects.filter(is_deleted=False).count(),
-            "mrr": float(
-                subscriptions.filter(status="active").aggregate(total=Sum("plan__price_monthly"))["total"] or 0,
-            ),
+            "mrr": mrr_by_currency[0]["amount"] if len(mrr_by_currency) == 1 else None,
+            "mrr_currency": mrr_by_currency[0]["currency"] if len(mrr_by_currency) == 1 else None,
+            "mrr_by_currency": mrr_by_currency,
         },
         "generated_at": now.isoformat(),
     }

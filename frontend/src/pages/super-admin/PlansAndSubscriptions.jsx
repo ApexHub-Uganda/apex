@@ -17,18 +17,18 @@ import { PageSkeleton } from '../../components/LoadingSkeleton';
 import { dashboardService } from '../../services/dashboardService';
 import { plansService, subscriptionsService } from '../../services/moduleService';
 import { alert, extractApiError, notify } from '../../utils/notify';
+import { useCurrencyDisplay } from '../../context/CurrencyDisplayContext';
+import { useCurrencyRates } from '../../hooks/useCurrencyRates';
+import { formatCurrencyBreakdownForDisplay, formatCurrencyForDisplay } from '../../utils/currency';
 
 const EMPTY_CHART = { labels: [], datasets: [] };
 const TABS = ['overview', 'plans', 'subscriptions'];
 
 const formatDate = (v) => (v ? new Date(v).toLocaleDateString() : '—');
-const formatCurrency = (v) => {
-  const n = Number(v) || 0;
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
-  return n.toFixed(0);
-};
 
 export function PlansAndSubscriptions() {
+  const { displayCurrency } = useCurrencyDisplay();
+  const { data: rates } = useCurrencyRates();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState(searchParams.get('tab') || 'overview');
@@ -164,10 +164,10 @@ export function PlansAndSubscriptions() {
           <StatCard title="On Trial" value={stats.trial_subscriptions ?? 0} icon={FiClock} color="warning" />
         </div>
         <div className="col-6 col-xl">
-          <StatCard title="MRR" value={formatCurrency(stats.mrr)} icon={FiDollarSign} prefix="$" color="secondary" />
+          <StatCard title="MRR" value={formatCurrencyBreakdownForDisplay(stats.mrr_by_currency, displayCurrency, rates)} icon={FiDollarSign} color="secondary" />
         </div>
         <div className="col-6 col-xl">
-          <StatCard title="ARR" value={formatCurrency(stats.arr)} icon={FiDollarSign} prefix="$" color="accent" />
+          <StatCard title="ARR" value={formatCurrencyBreakdownForDisplay(stats.arr_by_currency, displayCurrency, rates)} icon={FiDollarSign} color="accent" />
         </div>
       </div>
 
@@ -243,7 +243,7 @@ export function PlansAndSubscriptions() {
                       <StatusBadge status={plan.is_active ? 'active' : 'inactive'} />
                     </div>
                     <p className="text-muted small mb-2">{plan.subscriber_count} subscribers · {plan.feature_count ?? plan.features?.length ?? 0} features</p>
-                    <p className="fw-bold mb-1">${plan.price_monthly}/mo · ${plan.price_yearly}/yr</p>
+                    <p className="fw-bold mb-1">{formatCurrencyForDisplay(plan.price_monthly, plan.currency, displayCurrency, rates)}/mo · {formatCurrencyForDisplay(plan.price_yearly, plan.currency, displayCurrency, rates)}/yr</p>
                     <p className="text-muted small mb-2">
                       {plan.max_branches ?? 1} branches · {plan.trial_days}d trial · {plan.grace_period_days ?? 7}d grace
                     </p>
@@ -272,8 +272,8 @@ export function PlansAndSubscriptions() {
           columns={[
             { key: 'name', label: 'Plan', accessor: 'name', sortable: true, width: '22%' },
             { key: 'slug', label: 'Slug', accessor: 'slug', width: '12%' },
-            { key: 'price_monthly', label: 'Monthly', width: '11%', render: (r) => `$${Number(r.price_monthly).toFixed(2)}` },
-            { key: 'price_yearly', label: 'Yearly', width: '11%', render: (r) => `$${Number(r.price_yearly).toFixed(2)}` },
+            { key: 'price_monthly', label: 'Monthly', width: '11%', render: (r) => formatCurrencyForDisplay(r.price_monthly, r.currency, displayCurrency, rates) },
+            { key: 'price_yearly', label: 'Yearly', width: '11%', render: (r) => formatCurrencyForDisplay(r.price_yearly, r.currency, displayCurrency, rates) },
             { key: 'trial_days', label: 'Trial', accessor: 'trial_days', width: '7%' },
             { key: 'is_active', label: 'Status', width: '12%', truncate: false, render: (r) => <StatusBadge status={r.is_active ? 'active' : 'inactive'} /> },
             { key: 'features', label: 'Features', width: '14%', render: (r) => `${r.features?.length || 0} enabled` },
@@ -314,7 +314,7 @@ export function PlansAndSubscriptions() {
             columns={[
               { key: 'school', label: 'School', accessor: 'school', sortable: true, width: '20%' },
               { key: 'plan', label: 'Plan', accessor: 'plan', width: '12%' },
-              { key: 'amount', label: 'Amount', width: '10%', render: (r) => `$${Number(r.amount || 0).toFixed(2)}/mo` },
+              { key: 'amount', label: 'Amount', width: '10%', render: (r) => `${formatCurrencyForDisplay(r.amount, r.currency, displayCurrency, rates)}/mo` },
               { key: 'billing_cycle', label: 'Billing', accessor: 'billing_cycle', width: '9%' },
               { key: 'status', label: 'Status', width: '11%', truncate: false, render: (r) => <StatusBadge status={r.status} /> },
               { key: 'next_billing', label: 'Next Billing', width: '12%', render: (r) => formatDate(r.next_billing) },

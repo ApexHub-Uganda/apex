@@ -6,6 +6,7 @@ import {
   FiMail, FiCheckCircle, FiAlertTriangle, FiCreditCard, FiArrowRight, FiShield,
 } from 'react-icons/fi';
 import { registrationService } from '../../services/registrationService';
+import { formatCurrency } from '../../utils/currency';
 import RegistrationCheckoutModal from '../../components/RegistrationCheckoutModal';
 import { Skeleton } from '../../components/LoadingSkeleton';
 import { extractApiError, notify } from '../../utils/notify';
@@ -279,7 +280,7 @@ export function RegistrationWelcome() {
                         <div className="text-muted small">{plan.description}</div>
                       </div>
                       <div className="onboarding-plan-price">
-                        ${Number(plan.price_monthly).toFixed(2)}
+                        {formatCurrency(plan.price_monthly, plan.currency)}
                         <span className="onboarding-plan-period">/mo</span>
                       </div>
                       <button

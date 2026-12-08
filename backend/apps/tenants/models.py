@@ -8,7 +8,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
 
-from apps.core.constants import COLOR_ACCENT, COLOR_PRIMARY, COLOR_SECONDARY, RegistrationType, TenantStatus, UserRole
+from apps.core.constants import CURRENCY_CHOICES, COLOR_ACCENT, COLOR_PRIMARY, COLOR_SECONDARY, RegistrationType, TenantStatus, UserRole
 
 
 def tenant_upload_path(instance: Any, filename: str) -> str:
@@ -28,6 +28,11 @@ class Tenant(models.Model):
     city = models.CharField(max_length=100, blank=True)
     country = models.CharField(max_length=100, default="Uganda")
     timezone = models.CharField(max_length=50, default="Africa/Kampala")
+    currency = models.CharField(
+        max_length=3,
+        choices=CURRENCY_CHOICES,
+        default="UGX",
+    )
 
     # Branding
     logo = models.ImageField(upload_to=tenant_upload_path, blank=True, null=True)

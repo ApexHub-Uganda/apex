@@ -24,7 +24,7 @@ export const MOCK_SUPER_ADMIN_DASHBOARD = {
   },
   revenue_chart: {
     labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-    datasets: [{ label: 'Revenue ($)', data: [320000, 380000, 410000, 395000, 450000, 485200] }],
+    datasets: [{ label: 'Revenue (USD)', data: [320000, 380000, 410000, 395000, 450000, 485200] }],
   },
   schools_chart: {
     labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
@@ -74,7 +74,7 @@ export const MOCK_SUPER_ADMIN_DASHBOARD = {
     { id: 1, action: 'create', description: 'New school registered: Greenwood Academy', user: 'admin@greenwood.edu', tenant: 'Greenwood Academy', time: new Date(Date.now() - 3600000).toISOString() },
     { id: 2, action: 'login', description: 'Successful login from 102.68.12.44', user: 'superadmin@apexhub.io', tenant: 'Platform', time: new Date(Date.now() - 7200000).toISOString() },
     { id: 3, action: 'update', description: 'Subscription upgraded to Premium Plus', user: 'admin@riverside.edu', tenant: 'Riverside High', time: new Date(Date.now() - 14400000).toISOString() },
-    { id: 4, action: 'create', description: 'Payment received — $2,499.00', user: 'system', tenant: 'Summit International', time: new Date(Date.now() - 28800000).toISOString() },
+    { id: 4, action: 'create', description: 'Payment received — USD 2,499.00', user: 'system', tenant: 'Summit International', time: new Date(Date.now() - 28800000).toISOString() },
   ],
 };
 

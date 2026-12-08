@@ -1,10 +1,14 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   FiArrowLeft, FiChevronDown, FiChevronRight, FiLayers, FiLock, FiSave, FiShield,
 } from 'react-icons/fi';
 import { usePlanEditor, LIMIT_FIELDS } from '../hooks/usePlanEditor';
+import { useCurrencyDisplay } from '../context/CurrencyDisplayContext';
+import { useCurrencyRates } from '../hooks/useCurrencyRates';
 import PlanVerifiedBadge from './PlanVerifiedBadge';
+import { convertCurrency, SUPPORTED_CURRENCIES } from '../utils/currency';
 
 export function PlanEditorWorkspace({
   plan,
@@ -13,6 +17,8 @@ export function PlanEditorWorkspace({
   saving = false,
 }) {
   const editor = usePlanEditor(plan, { enabled: true });
+  const { displayCurrency } = useCurrencyDisplay();
+  const { data: rates } = useCurrencyRates();
   const {
     form,
     catalog,
@@ -35,10 +41,67 @@ export function PlanEditorWorkspace({
     buildPayload,
     isNew,
   } = editor;
+  const monthlyDisplayValue = convertCurrency(form.price_monthly, form.currency, displayCurrency, rates);
+  const yearlyDisplayValue = convertCurrency(form.price_yearly, form.currency, displayCurrency, rates);
+  const priceDisplayCurrency = monthlyDisplayValue === null ? form.currency : displayCurrency;
+  const [monthlyPriceDraft, setMonthlyPriceDraft] = useState('');
+  const [yearlyPriceDraft, setYearlyPriceDraft] = useState('');
+  const previousPrices = useRef({
+    monthly: form.price_monthly,
+    yearly: form.price_yearly,
+  });
+  const previousDisplayCurrency = useRef(priceDisplayCurrency);
+
+  useEffect(() => {
+    const previous = previousPrices.current;
+    const canonicalPricesChanged = (
+      previous.monthly !== form.price_monthly
+      || previous.yearly !== form.price_yearly
+    );
+    if (!canonicalPricesChanged) return;
+
+    const formatDraft = (value, converted) => {
+      if (value === '' || value === null || value === undefined) return '';
+      const displayed = converted ?? value;
+      return String(Number(Number(displayed).toFixed(2)));
+    };
+    setMonthlyPriceDraft(formatDraft(form.price_monthly, monthlyDisplayValue));
+    setYearlyPriceDraft(formatDraft(form.price_yearly, yearlyDisplayValue));
+    previousPrices.current = {
+      monthly: form.price_monthly,
+      yearly: form.price_yearly,
+    };
+    previousDisplayCurrency.current = priceDisplayCurrency;
+  }, [form.price_monthly, form.price_yearly, monthlyDisplayValue, yearlyDisplayValue, priceDisplayCurrency]);
+
+  useEffect(() => {
+    const previousCurrency = previousDisplayCurrency.current;
+    if (previousCurrency === priceDisplayCurrency) return;
+
+    const convertDraft = (value) => {
+      if (value === '') return value;
+      const converted = convertCurrency(Number(value), previousCurrency, priceDisplayCurrency, rates);
+      return converted === null ? value : String(Number(converted.toFixed(2)));
+    };
+    setMonthlyPriceDraft((value) => convertDraft(value));
+    setYearlyPriceDraft((value) => convertDraft(value));
+    previousDisplayCurrency.current = priceDisplayCurrency;
+  }, [priceDisplayCurrency, rates]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    await onSave(buildPayload());
+    const payload = buildPayload();
+    const toStoredCurrency = (draft, fallback) => {
+      if (draft === '') return fallback;
+      const amount = Number(draft);
+      const converted = convertCurrency(amount, priceDisplayCurrency, form.currency, rates);
+      return converted === null ? amount : Number(converted.toFixed(2));
+    };
+    payload.price_monthly = toStoredCurrency(monthlyPriceDraft, payload.price_monthly);
+    payload.price_yearly = yearlyPriceDraft === ''
+      ? Number((payload.price_monthly * 10).toFixed(2))
+      : toStoredCurrency(yearlyPriceDraft, payload.price_yearly);
+    await onSave(payload);
   };
 
   const inheritedCount = inheritedFeatureKeys.size;
@@ -138,12 +201,32 @@ export function PlanEditorWorkspace({
               </div>
               <div className="row g-3">
                 <div className="col-6">
-                  <label className="form-label fw-medium">Monthly ($)</label>
-                  <input type="number" className="form-control" value={form.price_monthly} onChange={(e) => updateField('price_monthly', e.target.value)} />
+                  <label className="form-label fw-medium">Monthly ({priceDisplayCurrency})</label>
+                  <input type="number" className="form-control" value={monthlyPriceDraft} onChange={(e) => setMonthlyPriceDraft(e.target.value)} />
                 </div>
                 <div className="col-6">
-                  <label className="form-label fw-medium">Yearly ($)</label>
-                  <input type="number" className="form-control" value={form.price_yearly} onChange={(e) => updateField('price_yearly', e.target.value)} />
+                  <label className="form-label fw-medium">Yearly ({priceDisplayCurrency})</label>
+                  <input type="number" className="form-control" value={yearlyPriceDraft} onChange={(e) => setYearlyPriceDraft(e.target.value)} />
+                </div>
+              </div>
+              <p className="form-text mb-0 mt-2">
+                {priceDisplayCurrency === form.currency
+                  ? `Saved in ${form.currency}.`
+                  : `Shown in ${priceDisplayCurrency}; converted to ${form.currency} when saved.`}
+              </p>
+              <div className="mt-3">
+                <label className="form-label fw-medium">Plan currency</label>
+                <select
+                  className="form-select"
+                  value={form.currency}
+                  onChange={(e) => updateField('currency', e.target.value)}
+                >
+                  {SUPPORTED_CURRENCIES.map(({ code, label }) => (
+                    <option key={code} value={code}>{label}</option>
+                  ))}
+                </select>
+                <div className="form-text">
+                  Plan prices are stored in {form.currency}. Changing this updates the denomination used by schools on this plan.
                 </div>
               </div>
               <div className="d-flex gap-4 mt-3">

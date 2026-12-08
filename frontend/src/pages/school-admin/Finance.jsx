@@ -11,13 +11,9 @@ import {
   feePaymentsService, feeStructuresService, studentsService, financeDocumentsService,
 } from '../../services/moduleService';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useSchoolCurrency } from '../../hooks/useSchoolCurrency';
 import { extractApiError, notify } from '../../utils/notify';
-
-const formatUGX = (amount) => {
-  const n = Number(amount);
-  if (Number.isNaN(n)) return '—';
-  return `UGX ${n.toLocaleString('en-UG', { minimumFractionDigits: 0 })}`;
-};
+import { formatCurrency } from '../../utils/currency';
 
 const PAYMENT_METHODS = [
   { value: 'mpesa', label: 'M-Pesa' },
@@ -35,6 +31,8 @@ const EMPTY_FORM = {
 
 export function Finance() {
   const queryClient = useQueryClient();
+  const currency = useSchoolCurrency();
+  const formatMoney = (amount) => formatCurrency(amount, currency);
   const { canReadFeature, canWriteFeature } = usePermissions();
   const canView = canReadFeature('payment_recording') || canReadFeature('student_billing');
   const canManage = canWriteFeature('payment_recording');
@@ -70,11 +68,11 @@ export function Finance() {
   const structureOptions = useMemo(() => (
     (structures || []).map((f) => ({
       value: f.id,
-      label: `${f.name} — ${formatUGX(f.amount)}`,
+      label: `${f.name} — ${formatMoney(f.amount)}`,
       meta: [f.class_name, f.term_name, f.fee_category].filter(Boolean).join(' · ') || undefined,
       keywords: [f.name, f.fee_category, f.class_name, f.term_name, f.vote_head_code].filter(Boolean).join(' '),
     }))
-  ), [structures]);
+  ), [structures, currency]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -102,7 +100,7 @@ export function Finance() {
     {
       key: 'amount_paid',
       label: 'Amount',
-      render: (row) => <span className="fw-medium">{formatUGX(row.amount_paid)}</span>,
+      render: (row) => <span className="fw-medium">{formatMoney(row.amount_paid)}</span>,
     },
     { key: 'payment_date', label: 'Date', accessor: 'payment_date' },
     {
@@ -148,7 +146,7 @@ export function Finance() {
     <div>
       <PageHeader
         title="Fee Payments"
-        subtitle="Record school fees in UGX — mobile money, cash, bank, and receipt tracking"
+        subtitle={`Record school fees in ${currency} — mobile money, cash, bank, and receipt tracking`}
         actions={canManage && (
           <button type="button" className="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" onClick={() => setShowModal(true)}>
             <FiPlus size={16} /> Record Payment
@@ -218,7 +216,7 @@ export function Finance() {
             />
           </div>
           <div className="col-md-4">
-            <label className="form-label small fw-medium">Amount (UGX) *</label>
+            <label className="form-label small fw-medium">Amount ({currency}) *</label>
             <input type="number" className="form-control" value={form.amount_paid} onChange={(e) => setForm({ ...form, amount_paid: e.target.value })} />
           </div>
           <div className="col-md-4">

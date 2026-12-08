@@ -21,9 +21,9 @@ import { useTenant } from '../../hooks/useTenant';
 import { resolveFeatureIcon } from '../../utils/featureIcons';
 import {
   WIDGET_STAT_MAP,
-  formatStatValue,
 } from '../../config/schoolDashboard';
 import { getModuleEntryPath } from '../../utils/navAccess';
+import { formatCurrency } from '../../utils/currency';
 
 const EMPTY_CHART = { labels: [], datasets: [] };
 
@@ -117,6 +117,7 @@ export function SchoolAdminDashboard() {
   const {
     tenant, dashboardWidgets, moduleMenu, enabledFeatureKeys, roleProfile, isSchoolAdmin,
   } = useTenant();
+  const schoolCurrency = tenant?.currency || 'UGX';
 
   const { data, isLoading } = useQuery({
     queryKey: ['school-admin-dashboard', tenant?.id],
@@ -284,9 +285,9 @@ export function SchoolAdminDashboard() {
               const Icon = resolveFeatureIcon(widget.icon);
               const rawValue = stats[map.field] ?? 0;
               const displayValue = map.format === 'currency'
-                ? formatStatValue(rawValue, map)
+                ? formatCurrency(rawValue, schoolCurrency)
                 : rawValue;
-              const prefix = map.format === 'currency' && rawValue > 0 ? '$' : (map.prefix || '');
+              const prefix = map.format === 'currency' ? '' : (map.prefix || '');
 
               return (
                 <div className={statColClass} key={widget.key || widget.feature_key}>
@@ -300,7 +301,7 @@ export function SchoolAdminDashboard() {
                     delay={idx * 0.06}
                     trendLabel={
                       widget.key === 'finance' && stats.fee_collected_mtd
-                        ? `$${formatStatValue(stats.fee_collected_mtd, { format: 'currency' })} collected MTD`
+                        ? `${formatCurrency(stats.fee_collected_mtd, schoolCurrency)} collected MTD`
                         : widget.key === 'analytics'
                           ? 'Class capacity utilization'
                           : undefined

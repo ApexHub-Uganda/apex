@@ -7,11 +7,16 @@ import ProgressBar from '../../components/ProgressBar';
 import StatCard from '../../components/StatCard';
 import { PageSkeleton } from '../../components/LoadingSkeleton';
 import { dashboardService } from '../../services/dashboardService';
+import { useCurrencyDisplay } from '../../context/CurrencyDisplayContext';
+import { useCurrencyRates } from '../../hooks/useCurrencyRates';
+import { convertCurrencyChartForDisplay, formatCurrencyBreakdownForDisplay } from '../../utils/currency';
 import { FiGrid, FiUsers, FiDollarSign, FiTrendingUp } from 'react-icons/fi';
 
 const EMPTY_CHART = { labels: [], datasets: [] };
 
 export function Analytics() {
+  const { displayCurrency } = useCurrencyDisplay();
+  const { data: rates } = useCurrencyRates();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['platform-analytics'],
     queryFn: () => dashboardService.getPlatformAnalytics(),
@@ -48,7 +53,7 @@ export function Analytics() {
           <StatCard title="Platform Students" value={summary.total_students ?? 0} icon={FiUsers} color="accent" />
         </div>
         <div className="col-sm-6 col-xl-3">
-          <StatCard title="MRR" value={summary.mrr ?? 0} icon={FiDollarSign} prefix="$" color="secondary" />
+          <StatCard title="MRR" value={formatCurrencyBreakdownForDisplay(summary.mrr_by_currency, displayCurrency, rates)} icon={FiDollarSign} color="secondary" />
         </div>
       </div>
 
@@ -56,7 +61,7 @@ export function Analytics() {
         <div className="col-lg-8">
           <motion.div className="apex-card p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <h5 className="fw-bold mb-3">Monthly Recurring Revenue</h5>
-            <LineChart data={data?.revenue_chart ?? EMPTY_CHART} height={320} />
+            <LineChart data={convertCurrencyChartForDisplay(data?.revenue_chart ?? EMPTY_CHART, displayCurrency, rates)} height={320} />
           </motion.div>
         </div>
         <div className="col-lg-4">
@@ -71,7 +76,7 @@ export function Analytics() {
         <div className="col-lg-6">
           <motion.div className="apex-card p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <h5 className="fw-bold mb-3">Payment Revenue (6 months)</h5>
-            <LineChart data={data?.payment_revenue_chart ?? EMPTY_CHART} height={250} />
+            <LineChart data={convertCurrencyChartForDisplay(data?.payment_revenue_chart ?? EMPTY_CHART, displayCurrency, rates)} height={250} />
           </motion.div>
         </div>
         <div className="col-lg-6">

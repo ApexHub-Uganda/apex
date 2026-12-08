@@ -6,6 +6,7 @@ from decimal import Decimal
 from django.db import transaction
 from rest_framework import serializers
 
+from apps.core.constants import CURRENCY_CHOICES
 from apps.subscriptions.models import (
     FeatureCategory,
     FeatureFlag,
@@ -79,6 +80,7 @@ class PlanSerializer(serializers.ModelSerializer):
     )
     enabled_features_detail = FeatureFlagSerializer(source="features", many=True, read_only=True)
     price = serializers.DecimalField(source="price_monthly", max_digits=10, decimal_places=2, read_only=True)
+    currency = serializers.ChoiceField(choices=CURRENCY_CHOICES, required=False)
     billing_cycle = serializers.SerializerMethodField()
     subscriber_count = serializers.SerializerMethodField()
     inherits_from_slug = serializers.SerializerMethodField()
@@ -204,6 +206,7 @@ class SubscriptionSerializer(serializers.ModelSerializer):
     school_id = serializers.UUIDField(source="tenant.id", read_only=True)
     plan = serializers.CharField(source="plan.name", read_only=True)
     amount = serializers.SerializerMethodField()
+    currency = serializers.CharField(source="plan.currency", read_only=True)
     next_billing = serializers.SerializerMethodField()
     is_expired = serializers.BooleanField(read_only=True)
     in_grace_period = serializers.BooleanField(read_only=True)
@@ -211,7 +214,7 @@ class SubscriptionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subscription
         fields = [
-            "id", "tenant", "school", "school_id", "plan", "plan_name", "plan_slug", "amount",
+            "id", "tenant", "school", "school_id", "plan", "plan_name", "plan_slug", "amount", "currency",
             "status", "billing_cycle", "next_billing", "started_at", "trial_ends_at",
             "current_period_start", "current_period_end", "grace_period_ends_at",
             "auto_renew", "is_expired", "in_grace_period", "created_at",

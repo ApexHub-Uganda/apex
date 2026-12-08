@@ -7,6 +7,8 @@ import DataTable from '../../components/DataTable';
 import { financeWorkspaceService } from '../../services/moduleService';
 import { usePermissions } from '../../hooks/usePermissions';
 import { ApexLoader } from '../../components/ApexLoader';
+import { useSchoolCurrency } from '../../hooks/useSchoolCurrency';
+import { formatCurrency } from '../../utils/currency';
 
 function StatTile({ label, value, accent = 'primary' }) {
   return (
@@ -24,6 +26,7 @@ export function FinanceRoleWorkspace({
   backLabel = 'Finance',
   featureKey,
 }) {
+  const currency = useSchoolCurrency();
   const { canReadFeature } = usePermissions();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['finance-workspace', featureKey],
@@ -81,7 +84,7 @@ export function FinanceRoleWorkspace({
         )}
         {counts.total_collected != null && (
           <div className="col-6 col-md-3">
-            <StatTile label="Total collected" value={counts.total_collected} accent="success" />
+            <StatTile label="Total collected" value={formatCurrency(counts.total_collected, currency)} accent="success" />
           </div>
         )}
       </div>
@@ -103,7 +106,7 @@ export function FinanceRoleWorkspace({
           <DataTable
             columns={[
               { key: 'student', label: 'Student', accessor: 'student', sortable: true },
-              { key: 'amount', label: 'Amount', accessor: 'amount' },
+              { key: 'amount', label: 'Amount', render: (row) => formatCurrency(row.amount, currency) },
               { key: 'date', label: 'Date', accessor: 'date' },
             ]}
             data={queues.pending_payments}
@@ -125,7 +128,7 @@ export function FinanceRoleWorkspace({
               { key: 'student', label: 'Student', accessor: 'student', sortable: true },
               { key: 'admission_number', label: 'Adm #', accessor: 'admission_number' },
               { key: 'term', label: 'Term', accessor: 'term' },
-              { key: 'balance', label: 'Balance', accessor: 'balance' },
+              { key: 'balance', label: 'Balance', render: (row) => formatCurrency(row.balance, currency) },
             ]}
             data={queues.top_debtors}
             pageSize={8}

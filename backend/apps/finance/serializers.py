@@ -27,6 +27,7 @@ class FeeCategorySerializer(serializers.ModelSerializer):
 
 
 class FeeStructureSerializer(serializers.ModelSerializer):
+    currency = serializers.CharField(read_only=True)
     class_name = serializers.CharField(source="school_class.name", read_only=True)
     term_name = serializers.CharField(source="term.name", read_only=True)
     category_name = serializers.CharField(source="category.name", read_only=True, allow_null=True)
@@ -35,6 +36,12 @@ class FeeStructureSerializer(serializers.ModelSerializer):
         model = FeeStructure
         fields = "__all__"
         read_only_fields = READ_ONLY
+
+    def create(self, validated_data):
+        tenant = validated_data.get("tenant")
+        if tenant:
+            validated_data["currency"] = tenant.currency
+        return super().create(validated_data)
 
 
 class StudentFeeBalanceSerializer(serializers.ModelSerializer):

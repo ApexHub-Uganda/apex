@@ -7,14 +7,12 @@ import SearchableSelect from '../../components/SearchableSelect';
 import { parentFeeStatementsService, financeDocumentsService } from '../../services/moduleService';
 import { notify } from '../../utils/notify';
 import { ApexLoader } from '../../components/ApexLoader';
-
-const formatUGX = (amount) => {
-  const n = Number(amount);
-  if (Number.isNaN(n)) return '—';
-  return `UGX ${n.toLocaleString('en-UG', { minimumFractionDigits: 0 })}`;
-};
+import { useSchoolCurrency } from '../../hooks/useSchoolCurrency';
+import { formatCurrency } from '../../utils/currency';
 
 export function ParentFeeStatements() {
+  const currency = useSchoolCurrency();
+  const formatMoney = (amount) => formatCurrency(amount, currency);
   const [selectedChild, setSelectedChild] = useState('');
 
   const { data, isLoading, isError } = useQuery({
@@ -40,11 +38,11 @@ export function ParentFeeStatements() {
     {
       key: 'total_amount',
       label: 'Amount',
-      render: (row) => formatUGX(row.total_amount),
+      render: (row) => formatMoney(row.total_amount),
       searchValue: (row) => row.total_amount,
     },
     { key: 'status', label: 'Status', accessor: 'status' },
-  ], []);
+  ], [currency]);
 
   const paymentColumns = useMemo(() => [
     { key: 'payment_date', label: 'Date', accessor: 'payment_date', sortable: true },
@@ -52,11 +50,11 @@ export function ParentFeeStatements() {
     {
       key: 'amount_paid',
       label: 'Amount',
-      render: (row) => formatUGX(row.amount_paid),
+      render: (row) => formatMoney(row.amount_paid),
       searchValue: (row) => row.amount_paid,
     },
     { key: 'receipt_number', label: 'Receipt', accessor: 'receipt_number' },
-  ], []);
+  ], [currency]);
 
   return (
     <div>
@@ -117,9 +115,9 @@ export function ParentFeeStatements() {
                     </button>
                   </div>
                   <div className="row g-3">
-                    <div className="col-md-4"><div className="small text-muted">Total Billed</div><div className="fw-semibold">{formatUGX(active.summary.total_billed)}</div></div>
-                    <div className="col-md-4"><div className="small text-muted">Total Paid</div><div className="fw-semibold">{formatUGX(active.summary.total_paid)}</div></div>
-                    <div className="col-md-4"><div className="small text-muted">Balance</div><div className="fw-semibold text-primary">{formatUGX(active.summary.balance)}</div></div>
+                    <div className="col-md-4"><div className="small text-muted">Total Billed</div><div className="fw-semibold">{formatMoney(active.summary.total_billed)}</div></div>
+                    <div className="col-md-4"><div className="small text-muted">Total Paid</div><div className="fw-semibold">{formatMoney(active.summary.total_paid)}</div></div>
+                    <div className="col-md-4"><div className="small text-muted">Balance</div><div className="fw-semibold text-primary">{formatMoney(active.summary.balance)}</div></div>
                   </div>
                 </div>
               </div>

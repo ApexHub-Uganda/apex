@@ -13,6 +13,9 @@ import { LineChart, BarChart } from '../../components/Charts';
 import ProgressBar from '../../components/ProgressBar';
 import { PageSkeleton } from '../../components/LoadingSkeleton';
 import { dashboardService } from '../../services/dashboardService';
+import { useCurrencyDisplay } from '../../context/CurrencyDisplayContext';
+import { useCurrencyRates } from '../../hooks/useCurrencyRates';
+import { convertCurrencyChartForDisplay, formatCurrencyBreakdownForDisplay, formatCurrencyForDisplay } from '../../utils/currency';
 import { billingService } from '../../services/moduleService';
 
 const EMPTY_CHART = { labels: [], datasets: [] };
@@ -23,13 +26,10 @@ const formatTableDate = (v) => {
   const d = new Date(v);
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 };
-const formatMoney = (v, currency = 'USD') => {
-  const n = Number(v) || 0;
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(n);
-};
-
 export function BillingOperations() {
   const [statusFilter, setStatusFilter] = useState('');
+  const { displayCurrency } = useCurrencyDisplay();
+  const { data: rates } = useCurrencyRates();
 
   const { data: hub, isLoading: hubLoading, isError: hubError, refetch } = useQuery({
     queryKey: ['billing-operations'],
@@ -71,10 +71,10 @@ export function BillingOperations() {
 
       <div className="row g-3 mb-4">
         <div className="col-6 col-xl">
-          <StatCard title="Total Revenue" value={formatMoney(stats.revenue_total)} icon={FiDollarSign} color="primary" />
+          <StatCard title="Total Revenue" value={formatCurrencyBreakdownForDisplay(stats.revenue_total_by_currency, displayCurrency, rates)} icon={FiDollarSign} color="primary" />
         </div>
         <div className="col-6 col-xl">
-          <StatCard title="Revenue MTD" value={formatMoney(stats.revenue_mtd)} icon={FiTrendingUp} color="success" />
+          <StatCard title="Revenue MTD" value={formatCurrencyBreakdownForDisplay(stats.revenue_mtd_by_currency, displayCurrency, rates)} icon={FiTrendingUp} color="success" />
         </div>
         <div className="col-6 col-xl">
           <StatCard title="Failed (30d)" value={stats.failed_count_30d ?? 0} icon={FiAlertTriangle} color="warning" />
@@ -94,7 +94,7 @@ export function BillingOperations() {
         <div className="col-lg-7">
           <motion.div className="apex-card p-4 h-100" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <h5 className="fw-bold mb-3">Collected Revenue (6 months)</h5>
-            <LineChart data={hub?.revenue_chart ?? EMPTY_CHART} height={280} />
+            <LineChart data={convertCurrencyChartForDisplay(hub?.revenue_chart ?? EMPTY_CHART, displayCurrency, rates)} height={280} />
           </motion.div>
         </div>
         <div className="col-lg-5">
@@ -167,7 +167,7 @@ export function BillingOperations() {
             showRowNumbers={false}
             columns={[
               { key: 'school', label: 'School', accessor: 'school', width: '24%' },
-              { key: 'amount', label: 'Amount', width: '14%', render: (r) => formatMoney(r.amount, r.currency) },
+              { key: 'amount', label: 'Amount', width: '14%', render: (r) => formatCurrencyForDisplay(r.amount, r.currency, displayCurrency, rates) },
               { key: 'provider', label: 'Provider', accessor: 'provider', width: '16%' },
               { key: 'reference', label: 'Reference', accessor: 'reference', width: '28%' },
               { key: 'created_at', label: 'Failed At', width: '18%', render: (r) => formatTableDate(r.created_at) },
@@ -187,7 +187,7 @@ export function BillingOperations() {
           showRowNumbers={false}
           columns={[
             { key: 'school', label: 'School', accessor: 'school', sortable: true, width: '22%' },
-            { key: 'amount', label: 'Amount', width: '12%', render: (r) => formatMoney(r.amount, r.currency) },
+            { key: 'amount', label: 'Amount', width: '12%', render: (r) => formatCurrencyForDisplay(r.amount, r.currency, displayCurrency, rates) },
             { key: 'status', label: 'Status', width: '12%', truncate: false, render: (r) => <StatusBadge status={r.status} /> },
             { key: 'provider_name', label: 'Provider', accessor: 'provider_name', width: '14%' },
             { key: 'reference', label: 'Reference', accessor: 'reference', width: '22%' },

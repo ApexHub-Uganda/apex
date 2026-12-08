@@ -5,14 +5,12 @@ import PageHeader from '../../components/PageHeader';
 import ModuleEmptyState from '../../components/ModuleEmptyState';
 import { financeAnalyticsService } from '../../services/moduleService';
 import { ApexLoader } from '../../components/ApexLoader';
-
-const formatUGX = (amount) => {
-  const n = Number(amount);
-  if (Number.isNaN(n)) return '—';
-  return `UGX ${n.toLocaleString('en-UG', { minimumFractionDigits: 0 })}`;
-};
+import { useSchoolCurrency } from '../../hooks/useSchoolCurrency';
+import { formatCurrency } from '../../utils/currency';
 
 export function FinanceAnalytics() {
+  const currency = useSchoolCurrency();
+  const formatMoney = (amount) => formatCurrency(amount, currency);
   const { data, isLoading, isError } = useQuery({
     queryKey: ['finance-analytics'],
     queryFn: () => financeAnalyticsService.get(),
@@ -41,10 +39,10 @@ export function FinanceAnalytics() {
         <>
           <div className="row g-3 mb-4">
             {[
-              { label: 'Total Collected', value: formatUGX(summary.total_collected) },
-              { label: 'Collected Today', value: formatUGX(summary.collected_today) },
-              { label: 'This Month', value: formatUGX(summary.collected_this_month) },
-              { label: 'Outstanding', value: formatUGX(summary.outstanding_balance) },
+              { label: 'Total Collected', value: formatMoney(summary.total_collected) },
+              { label: 'Collected Today', value: formatMoney(summary.collected_today) },
+              { label: 'This Month', value: formatMoney(summary.collected_this_month) },
+              { label: 'Outstanding', value: formatMoney(summary.outstanding_balance) },
               { label: 'Debtors', value: summary.debtor_count ?? 0 },
               { label: 'Open Invoices', value: summary.open_invoices ?? 0 },
             ].map((card) => (
@@ -71,7 +69,7 @@ export function FinanceAnalytics() {
                         {methods.map((row) => (
                           <tr key={row.payment_method}>
                             <td className="text-capitalize">{row.payment_method}</td>
-                            <td>{formatUGX(row.total)}</td>
+                            <td>{formatMoney(row.total)}</td>
                             <td>{row.count}</td>
                           </tr>
                         ))}
@@ -94,7 +92,7 @@ export function FinanceAnalytics() {
                         {monthly.map((row) => (
                           <tr key={row.month}>
                             <td>{row.month}</td>
-                            <td>{formatUGX(row.total)}</td>
+                            <td>{formatMoney(row.total)}</td>
                             <td>{row.count}</td>
                           </tr>
                         ))}

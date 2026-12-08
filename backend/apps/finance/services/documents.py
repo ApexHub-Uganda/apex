@@ -1,6 +1,7 @@
 """Branded PDF documents: receipts, invoices, student fee statements."""
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from reportlab.platypus import Spacer, Table
@@ -13,13 +14,24 @@ from apps.core.pdf_template import (
 )
 
 
+def _format_money(value: Any, currency: str) -> str:
+    if value is None or value == "":
+        return ""
+    try:
+        amount = Decimal(str(value or 0))
+    except (InvalidOperation, TypeError, ValueError):
+        return f"{currency} {value}"
+    return f"{currency} {amount:,.2f}"
+
+
 def build_receipt_pdf(*, tenant, payment, request=None) -> bytes:
     student = payment.student
     meta = {
         "doc": "receipt",
         "receipt": payment.receipt_number or "",
         "student": getattr(student, "admission_number", "") if student else "",
-        "amount": str(payment.amount_paid),
+        "amount": _format_money(payment.amount_paid, tenant.currency),
+        "currency": tenant.currency,
     }
 
     def story(ctx, styles):
@@ -35,7 +47,7 @@ def build_receipt_pdf(*, tenant, payment, request=None) -> bytes:
             [p("Fee item", styles["Body"]), p(
                 payment.fee_structure.name if payment.fee_structure_id else "—", styles["Body"],
             )],
-            [p("Amount paid", styles["Body"]), p(str(payment.amount_paid), styles["Body"])],
+            [p("Amount paid", styles["Body"]), p(_format_money(payment.amount_paid, tenant.currency), styles["Body"])],
             [p("Method", styles["Body"]), p(payment.payment_method, styles["Body"])],
             [p("Reference", styles["Body"]), p(payment.reference or "—", styles["Body"])],
             [p("M-Pesa Txn", styles["Body"]), p(payment.mpesa_transaction_id or "—", styles["Body"])],
@@ -70,7 +82,8 @@ def build_invoice_pdf(*, tenant, invoice, request=None) -> bytes:
         "doc": "invoice",
         "invoice": invoice.invoice_number,
         "student": getattr(student, "admission_number", "") if student else "",
-        "total": str(invoice.total_amount),
+        "total": _format_money(invoice.total_amount, tenant.currency),
+        "currency": tenant.currency,
     }
 
     def story(ctx, styles):
@@ -86,13 +99,13 @@ def build_invoice_pdf(*, tenant, invoice, request=None) -> bytes:
             for line in lines:
                 name = line.get("name") if isinstance(line, dict) else str(line)
                 amt = line.get("amount", "") if isinstance(line, dict) else ""
-                rows.append([p(name, styles["Body"]), p(str(amt), styles["Body"])])
+                rows.append([p(name, styles["Body"]), p(_format_money(amt, tenant.currency), styles["Body"])])
         else:
-            rows.append([p("Fee charge", styles["Body"]), p(str(invoice.total_amount), styles["Body"])])
-        rows.append([p("Total", styles["Label"]), p(str(invoice.total_amount), styles["Label"])])
-        rows.append([p("Paid", styles["Body"]), p(str(invoice.amount_paid or 0), styles["Body"])])
+            rows.append([p("Fee charge", styles["Body"]), p(_format_money(invoice.total_amount, tenant.currency), styles["Body"])])
+        rows.append([p("Total", styles["Label"]), p(_format_money(invoice.total_amount, tenant.currency), styles["Label"])])
+        rows.append([p("Paid", styles["Body"]), p(_format_money(invoice.amount_paid, tenant.currency), styles["Body"])])
         bal = (invoice.total_amount or 0) - (invoice.amount_paid or 0)
-        rows.append([p("Balance", styles["Label"]), p(str(bal), styles["Label"])])
+        rows.append([p("Balance", styles["Label"]), p(_format_money(bal, tenant.currency), styles["Label"])])
         table = Table(rows, colWidths=[ctx.content_width * 0.7, ctx.content_width * 0.3])
         table.setStyle(branded_table_style(ctx, header=True))
         body.append(table)
@@ -117,6 +130,7 @@ def build_student_statement_pdf(*, tenant, student, statement: dict[str, Any], r
         "doc": "statement",
         "student": student.admission_number,
         "balance": (statement.get("summary") or {}).get("balance", ""),
+        "currency": tenant.currency,
     }
 
     def story(ctx, styles):
@@ -124,8 +138,9 @@ def build_student_statement_pdf(*, tenant, student, statement: dict[str, Any], r
         items = [
             p(f"{student.full_name} · {student.admission_number}", styles["Heading"]),
             p(
-                f"Billed: {summary.get('total_billed')} · Paid: {summary.get('total_paid')} · "
-                f"Balance: {summary.get('balance')}",
+                f"Billed: {_format_money(summary.get('total_billed'), tenant.currency)} · "
+                f"Paid: {_format_money(summary.get('total_paid'), tenant.currency)} · "
+                f"Balance: {_format_money(summary.get('balance'), tenant.currency)}",
                 styles["Body"],
             ),
             Spacer(1, 8),
@@ -136,7 +151,7 @@ def build_student_statement_pdf(*, tenant, student, statement: dict[str, Any], r
             pay_rows.append([
                 p(pay.get("payment_date", ""), styles["Small"]),
                 p(pay.get("fee_item", ""), styles["Small"]),
-                p(pay.get("amount_paid", ""), styles["Small"]),
+                p(_format_money(pay.get("amount_paid", ""), tenant.currency), styles["Small"]),
                 p(pay.get("receipt_number", ""), styles["Small"]),
             ])
         if len(pay_rows) == 1:

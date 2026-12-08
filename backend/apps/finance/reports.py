@@ -261,6 +261,7 @@ def build_parent_fee_statement(*, tenant, student) -> dict[str, Any]:
     balance = total_billed - total_paid
 
     return {
+        "currency": tenant.currency,
         "student": {
             "id": str(student.id),
             "full_name": student.full_name,

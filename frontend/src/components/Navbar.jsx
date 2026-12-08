@@ -25,6 +25,7 @@ import {
 } from '../utils/notificationInbox';
 import { alert, extractApiError, notify } from '../utils/notify';
 import SchoolNameWithBadge from './SchoolNameWithBadge';
+import CurrencyDisplayControl from './CurrencyDisplayControl';
 
 /** Smooth professional popover enter/exit (top-right origin). */
 const popoverTransition = {
@@ -339,6 +340,7 @@ export function Navbar({
       </div>
 
       <div className="ms-auto d-flex align-items-center gap-1 gap-md-2 apex-navbar-actions">
+        {isSuperAdmin && <CurrencyDisplayControl />}
         {tenant && (
           <SchoolNameWithBadge
             name={tenant.name}

@@ -110,6 +110,7 @@ export const tenantService = {
       primary_color: '#0F766E',
       secondary_color: '#FF7F50',
       accent_color: '#F5E6CA',
+      currency: 'UGX',
       _partial: true,
       _source: 'api_unreachable',
       _error: lastError?.message || 'Cannot reach school context API.',

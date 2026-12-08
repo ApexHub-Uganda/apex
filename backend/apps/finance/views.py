@@ -553,6 +553,11 @@ class FinanceReportsView(APIView):
             start_date=parsed_start,
             end_date=parsed_end,
         )
+        data["currency"] = tenant.currency
+        data["rows"] = [
+            {**row, "currency": tenant.currency}
+            for row in data.get("rows") or []
+        ]
 
         if export_format == "csv":
             return csv_attachment_response(

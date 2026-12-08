@@ -39,3 +39,15 @@ billed   = sum(invoices for term) - approved discounts
 paid     = approved completed payments for term - processed refunds
 balance  = billed - paid
 ```
+
+## Currency handling
+
+Schools have one operating currency, stored on the tenant and shared through the school context. New fee structures and online payment intents inherit that currency. School finance, payroll, hostel, and inventory displays use the tenant currency.
+
+The school currency cannot be changed after monetary records exist. A currency change would otherwise relabel historical balances without converting them; contact support for a controlled migration.
+
+Public landing-page plan prices can be viewed in UGX, USD, KES, RWF, or TZS. Display conversion uses reference rates from Frankfurter v2 through `GET /api/v1/platform/currency-rates/?base=UGX`. It does not change plan prices or checkout currency. The response includes the rate date and a stale flag; rates are cached server-side, and the landing page may use a recent saved response during an outage. If no rate is available, the original plan currency remains visible.
+
+Super-admins can choose a persistent display currency in the admin navbar. Dashboard, analytics, billing, and plan-management amounts are converted for display only; if rates are unavailable, values stay in their source currencies. Platform subscription and payment analytics retain totals grouped by their original currencies and are only combined for display when reference rates are available.
+
+Plan prices keep their configured currency through checkout. The plan editor shows amounts in the selected admin display currency and converts edits back to the plan's configured currency before saving. Changing a plan's currency changes the denomination used for that plan, including for schools subscribed to it; it does not change any school's display preference or operating currency.

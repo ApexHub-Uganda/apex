@@ -75,7 +75,7 @@
 .apex-landing .lp-eyebrow {
   display: inline-block;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--lp-primary);
@@ -1156,8 +1156,8 @@
 
 .lp-pricing-price {
   font-family: var(--lp-display);
-  font-size: clamp(1.75rem, 2.5vw, 2.25rem);
-  font-weight: 800;
+  font-size: 1.25rem;
+  font-weight: 900;
   color: var(--lp-text);
   line-height: 1.1;
 }
@@ -1171,7 +1171,7 @@
 }
 
 .lp-pricing-price span {
-  font-size: 1rem;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--lp-gray-400);
 }

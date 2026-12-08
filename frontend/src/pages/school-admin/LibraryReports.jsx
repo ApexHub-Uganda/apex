@@ -7,7 +7,9 @@ import DataTable from '../../components/DataTable';
 import ModuleEmptyState from '../../components/ModuleEmptyState';
 import { libraryReportsService } from '../../services/moduleService';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useSchoolCurrency } from '../../hooks/useSchoolCurrency';
 import { extractApiError, notify } from '../../utils/notify';
+import { formatCurrency } from '../../utils/currency';
 
 const REPORT_TYPES = [
   { value: 'circulation', label: 'Circulation' },
@@ -53,6 +55,7 @@ const COLUMNS_BY_TYPE = {
 };
 
 export function LibraryReports() {
+  const currency = useSchoolCurrency();
   const { canReadFeature } = usePermissions();
   const canExport = canReadFeature('library_reports');
   const [reportType, setReportType] = useState('circulation');
@@ -71,6 +74,11 @@ export function LibraryReports() {
 
   const rows = data?.rows || [];
   const totals = data?.totals || {};
+  const columns = (COLUMNS_BY_TYPE[reportType] || []).map((column) => (
+    column.key === 'amount'
+      ? { ...column, render: (row) => formatCurrency(row.amount, currency) }
+      : column
+  ));
 
   const handleExport = async () => {
     try {
@@ -120,12 +128,14 @@ export function LibraryReports() {
 
         {Object.keys(totals).length > 0 && (
           <div className="small text-muted mb-3">
-            Totals: {Object.entries(totals).map(([k, v]) => `${k}: ${v}`).join(' · ')}
+            Totals: {Object.entries(totals).map(([k, v]) => (
+              `${k}: ${k === 'total_amount' ? formatCurrency(v, currency) : v}`
+            )).join(' · ')}
           </div>
         )}
 
         <DataTable
-          columns={COLUMNS_BY_TYPE[reportType] || []}
+          columns={columns}
           data={rows}
           loading={isLoading}
           emptyState={(

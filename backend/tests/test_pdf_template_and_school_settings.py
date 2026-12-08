@@ -54,6 +54,45 @@ class TestSchoolSettingsBranding:
         assert tenant.primary_color == "#123456"
         assert tenant.address == "1 Education Road"
 
+    def test_school_currency_is_saved_and_returned_in_settings(self, api_client, school_admin, tenant):
+        api_client.force_authenticate(user=school_admin)
+        response = api_client.patch(
+            "/api/v1/tenants/settings/",
+            {"currency": "KES"},
+            format="json",
+        )
+        assert response.status_code == 200, response.data
+        assert response.data["data"]["currency"] == "KES"
+        assert response.data["data"]["context_patch"]["currency"] == "KES"
+        tenant.refresh_from_db()
+        assert tenant.currency == "KES"
+
+    def test_school_currency_rejects_unsupported_code(self, api_client, school_admin):
+        api_client.force_authenticate(user=school_admin)
+        response = api_client.patch(
+            "/api/v1/tenants/settings/",
+            {"currency": "EUR"},
+            format="json",
+        )
+        assert response.status_code == 400
+        assert "currency" in response.data["error"]["details"]
+
+    def test_school_currency_cannot_change_after_financial_records_exist(self, api_client, school_admin, tenant):
+        from apps.finance.models import FinancialAccount
+
+        FinancialAccount.objects.create(tenant=tenant, name="Operating account")
+        api_client.force_authenticate(user=school_admin)
+        response = api_client.patch(
+            "/api/v1/tenants/settings/",
+            {"currency": "KES"},
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert "currency" in response.data["error"]["details"]
+        tenant.refresh_from_db()
+        assert tenant.currency == "UGX"
+
     def test_school_admin_can_upload_logo(self, api_client, school_admin, tenant):
         api_client.force_authenticate(user=school_admin)
         logo = SimpleUploadedFile("logo.png", _png_bytes(), content_type="image/png")
