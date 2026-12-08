@@ -24,6 +24,14 @@ COLOR_PRIMARY: Final[str] = "#0F766E"
 COLOR_SECONDARY: Final[str] = "#FF7F50"
 COLOR_ACCENT: Final[str] = "#F5E6CA"
 
+CURRENCY_CHOICES: Final[list[tuple[str, str]]] = [
+    ("UGX", "Ugandan Shilling"),
+    ("USD", "US Dollar"),
+    ("KES", "Kenyan Shilling"),
+    ("RWF", "Rwandan Franc"),
+    ("TZS", "Tanzanian Shilling"),
+]
+
 # User roles
 class UserRole:
     SUPER_ADMIN = "super_admin"

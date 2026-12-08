@@ -29,6 +29,7 @@ def initiate_online_payment(*, tenant, user, payload: dict, request=None) -> dic
     gateway_slug = payload.get("gateway") or "mpesa"
     gateway = get_gateway(gateway_slug)
     reference = generate_payment_reference(tenant=tenant, channel=gateway_slug[:3])
+    currency = tenant.currency or "UGX"
 
     # Persist intent when PaymentIntent model exists
     intent_id = None
@@ -38,7 +39,7 @@ def initiate_online_payment(*, tenant, user, payload: dict, request=None) -> dic
             tenant=tenant,
             student_id=payload.get("student"),
             amount=amount,
-            currency=payload.get("currency") or "UGX",
+            currency=currency,
             gateway=gateway.slug,
             reference=reference,
             status="failed",
@@ -53,7 +54,7 @@ def initiate_online_payment(*, tenant, user, payload: dict, request=None) -> dic
 
     result = gateway.initiate_payment(
         amount=amount,
-        currency=payload.get("currency") or "UGX",
+        currency=currency,
         reference=reference,
         metadata={"student": payload.get("student"), "user": str(getattr(user, "id", ""))},
     )

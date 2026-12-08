@@ -80,6 +80,7 @@ class SchoolSettingsSerializer(serializers.ModelSerializer):
             "city",
             "country",
             "timezone",
+            "currency",
             "website",
             "tagline",
             "primary_color",
@@ -99,6 +100,7 @@ class SchoolSettingsSerializer(serializers.ModelSerializer):
             "city": {"required": False, "allow_blank": True},
             "country": {"required": False, "allow_blank": True},
             "timezone": {"required": False},
+            "currency": {"required": False},
             "website": {"required": False, "allow_blank": True},
             "tagline": {"required": False, "allow_blank": True},
             "primary_color": {"required": False},
@@ -153,6 +155,48 @@ class SchoolSettingsSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("School contact email is required.")
         return email
 
+    def validate_currency(self, value: str) -> str:
+        if self.instance is None or value == self.instance.currency:
+            return value
+
+        from apps.finance.models import (
+            AccountingEntry,
+            Budget,
+            FeeDiscount,
+            FeePayment,
+            FeeStructure,
+            FinancialAccount,
+            Invoice,
+            JournalEntry,
+            JournalLine,
+            MiscIncome,
+            PaymentIntent,
+            Refund,
+            StudentFeeBalance,
+            CreditNote,
+            DebitNote,
+        )
+        from apps.hostel.models import Hostel
+        from apps.inventory.models import Item, Procurement
+        from apps.payroll.models import PayrollRun, Payslip, SalaryStructure
+
+        monetary_models = (
+            FeeStructure, StudentFeeBalance, FeePayment, Invoice, FeeDiscount,
+            Refund, MiscIncome, FinancialAccount, Budget, AccountingEntry,
+            PaymentIntent, CreditNote, DebitNote, JournalEntry, JournalLine,
+            Hostel, Item, Procurement, SalaryStructure, PayrollRun, Payslip,
+        )
+        has_financial_records = any(
+            model.objects.all_with_deleted().filter(tenant_id=self.instance.pk).exists()
+            for model in monetary_models
+        )
+        if has_financial_records:
+            raise serializers.ValidationError(
+                "School currency cannot be changed after financial records exist. "
+                "Contact support to arrange a currency migration."
+            )
+        return value
+
     def update(self, instance: Tenant, validated_data: dict) -> Tenant:
         clear_logo = validated_data.pop("clear_logo", False)
         if clear_logo and not validated_data.get("logo"):
@@ -176,7 +220,7 @@ class TenantSerializer(serializers.ModelSerializer):
         model = Tenant
         fields = [
             "id", "name", "slug", "code", "email", "phone", "address",
-            "city", "country", "timezone", "logo", "favicon", "banner",
+            "city", "country", "timezone", "currency", "logo", "favicon", "banner",
             "login_bg", "primary_color", "secondary_color", "accent_color",
             "tagline", "status", "is_verified", "is_suspended", "website",
             "registration_number", "registration_type", "payment_attempted",

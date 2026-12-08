@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from apps.platform.views_integrations import IntegrationTestView
+from apps.platform.views_currency import CurrencyRatesView
 from apps.platform.views import (
     APIKeyViewSet,
     CallSettingViewSet,
@@ -35,6 +36,7 @@ router.register("broadcasts", PlatformBroadcastViewSet, basename="platform-broad
 router.register("health-logs", SystemHealthLogViewSet, basename="health-log")
 
 urlpatterns = [
+    path("currency-rates/", CurrencyRatesView.as_view(), name="currency-rates"),
     path("integrations/test/", IntegrationTestView.as_view(), name="integration-test"),
     path("settings/public/", PublicPlatformSettingsView.as_view(), name="platform-settings-public"),
     path("settings/general/", PlatformSettingsView.as_view(), name="platform-settings"),

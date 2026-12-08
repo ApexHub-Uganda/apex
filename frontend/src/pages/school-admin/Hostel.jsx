@@ -7,13 +7,9 @@ import ModuleEmptyState from '../../components/ModuleEmptyState';
 import { Modal } from '../../components/Modal';
 import { hostelService } from '../../services/moduleService';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useSchoolCurrency } from '../../hooks/useSchoolCurrency';
 import { extractApiError, notify } from '../../utils/notify';
-
-const formatUGX = (amount) => {
-  const n = Number(amount);
-  if (Number.isNaN(n) || !amount) return '—';
-  return `UGX ${n.toLocaleString('en-UG')}`;
-};
+import { formatCurrency } from '../../utils/currency';
 
 const GENDER_OPTIONS = [
   { value: 'male', label: 'Boys' },
@@ -28,6 +24,8 @@ const EMPTY_FORM = {
 
 export function Hostel() {
   const queryClient = useQueryClient();
+  const currency = useSchoolCurrency();
+  const formatMoney = (amount) => formatCurrency(amount, currency);
   const { canWriteModule } = usePermissions();
   const canManage = canWriteModule('hostel_management');
   const [showModal, setShowModal] = useState(false);
@@ -95,7 +93,7 @@ export function Hostel() {
     },
     { key: 'county', label: 'County', accessor: 'county' },
     { key: 'contact_phone', label: 'Contact', accessor: 'contact_phone' },
-    { key: 'monthly_fee', label: 'Monthly Fee', render: (row) => formatUGX(row.monthly_fee) },
+    { key: 'monthly_fee', label: 'Monthly Fee', render: (row) => formatMoney(row.monthly_fee) },
     { key: 'total_rooms', label: 'Rooms', accessor: 'total_rooms' },
     { key: 'capacity', label: 'Capacity', accessor: 'capacity' },
   ];
@@ -104,7 +102,7 @@ export function Hostel() {
     <div>
       <PageHeader
         title="Hostels"
-        subtitle="Boarding blocks — warden assignment, county, and monthly fees in UGX"
+        subtitle={`Boarding blocks — warden assignment, county, and monthly fees in ${currency}`}
         actions={canManage && (
           <button type="button" className="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" onClick={openCreate}>
             <FiPlus size={16} /> Add Hostel
@@ -164,7 +162,7 @@ export function Hostel() {
             <input className="form-control" value={form.contact_phone} onChange={(e) => setForm({ ...form, contact_phone: e.target.value })} />
           </div>
           <div className="col-md-4">
-            <label className="form-label small fw-medium">Monthly Fee (UGX)</label>
+            <label className="form-label small fw-medium">Monthly Fee ({currency})</label>
             <input type="number" className="form-control" value={form.monthly_fee} onChange={(e) => setForm({ ...form, monthly_fee: e.target.value })} />
           </div>
           <div className="col-md-4">

@@ -7,7 +7,9 @@ import DataTable from '../../components/DataTable';
 import ModuleEmptyState from '../../components/ModuleEmptyState';
 import { financeReportsService } from '../../services/moduleService';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useSchoolCurrency } from '../../hooks/useSchoolCurrency';
 import { extractApiError, notify } from '../../utils/notify';
+import { formatCurrency } from '../../utils/currency';
 
 const REPORT_TYPES = [
   { value: 'collections', label: 'Fee Collections' },
@@ -17,19 +19,15 @@ const REPORT_TYPES = [
   { value: 'class_collections', label: 'Class collections' },
 ];
 
-const formatUGX = (amount) => {
-  const n = Number(amount);
-  if (Number.isNaN(n)) return amount ?? '—';
-  return `UGX ${n.toLocaleString('en-UG', { minimumFractionDigits: 0 })}`;
-};
-
-const COLUMNS_BY_TYPE = {
+const getColumnsByType = (currency) => {
+  const formatMoney = (amount) => formatCurrency(amount, currency);
+  return {
   collections: [
     { key: 'payment_date', label: 'Date', accessor: 'payment_date' },
     { key: 'student', label: 'Student', accessor: 'student' },
     { key: 'admission_number', label: 'Admission', accessor: 'admission_number' },
     { key: 'fee_item', label: 'Fee Item', accessor: 'fee_item' },
-    { key: 'amount', label: 'Amount', render: (row) => formatUGX(row.amount) },
+    { key: 'amount', label: 'Amount', render: (row) => formatMoney(row.amount) },
     { key: 'payment_method', label: 'Method', accessor: 'payment_method' },
     { key: 'receipt_number', label: 'Receipt', accessor: 'receipt_number' },
   ],
@@ -38,31 +36,34 @@ const COLUMNS_BY_TYPE = {
     { key: 'admission_number', label: 'Admission', accessor: 'admission_number' },
     { key: 'class_name', label: 'Class', accessor: 'class_name' },
     { key: 'term', label: 'Term', accessor: 'term' },
-    { key: 'balance', label: 'Balance', render: (row) => formatUGX(row.balance) },
+    { key: 'balance', label: 'Balance', render: (row) => formatMoney(row.balance) },
   ],
   aging: [
     { key: 'student', label: 'Student', accessor: 'student' },
     { key: 'admission_number', label: 'Admission', accessor: 'admission_number' },
     { key: 'class_name', label: 'Class', accessor: 'class_name' },
-    { key: 'balance', label: 'Balance', render: (row) => formatUGX(row.balance) },
+    { key: 'balance', label: 'Balance', render: (row) => formatMoney(row.balance) },
     { key: 'days_overdue', label: 'Days overdue', accessor: 'days_overdue' },
     { key: 'bucket', label: 'Bucket', accessor: 'bucket' },
   ],
   class_collections: [
     { key: 'class_name', label: 'Class', accessor: 'class_name' },
-    { key: 'total', label: 'Collected', render: (row) => formatUGX(row.total) },
+    { key: 'total', label: 'Collected', render: (row) => formatMoney(row.total) },
     { key: 'count', label: 'Payments', accessor: 'count' },
   ],
   expenses: [
     { key: 'entry_date', label: 'Date', accessor: 'entry_date' },
     { key: 'description', label: 'Description', accessor: 'description' },
-    { key: 'amount', label: 'Amount', render: (row) => formatUGX(row.amount) },
+    { key: 'amount', label: 'Amount', render: (row) => formatMoney(row.amount) },
     { key: 'debit_account', label: 'Debit', accessor: 'debit_account' },
     { key: 'credit_account', label: 'Credit', accessor: 'credit_account' },
   ],
+  };
 };
 
 export function FinanceReports() {
+  const currency = useSchoolCurrency();
+  const formatMoney = (amount) => formatCurrency(amount, currency);
   const { canReadFeature } = usePermissions();
   const canExport = canReadFeature('financial_reports');
   const [reportType, setReportType] = useState('collections');
@@ -81,6 +82,7 @@ export function FinanceReports() {
 
   const rows = data?.rows || [];
   const totals = data?.totals || {};
+  const columnsByType = getColumnsByType(currency);
 
   const handleExport = async () => {
     try {
@@ -126,12 +128,12 @@ export function FinanceReports() {
 
         {Object.keys(totals).length > 0 && (
           <div className="small text-muted mb-3">
-            Totals: {Object.entries(totals).map(([k, v]) => `${k}: ${formatUGX(v)}`).join(' · ')}
+            Totals: {Object.entries(totals).map(([k, v]) => `${k}: ${formatMoney(v)}`).join(' · ')}
           </div>
         )}
 
         <DataTable
-          columns={COLUMNS_BY_TYPE[reportType] || []}
+          columns={columnsByType[reportType] || []}
           data={rows}
           loading={isLoading}
           searchable

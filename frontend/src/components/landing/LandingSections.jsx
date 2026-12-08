@@ -7,6 +7,8 @@ import { resolveFeatureIcon } from '../../utils/featureIcons';
 import { SCHOOL_MODULES } from '../../config/schoolModules';
 import { useLandingMarketing } from '../../context/LandingMarketingContext';
 import { landingService } from '../../services/landingService';
+import { useCurrencyRates } from '../../hooks/useCurrencyRates';
+import { convertCurrency, DEFAULT_CURRENCY, formatCurrency, SUPPORTED_CURRENCIES } from '../../utils/currency';
 import {
   TRUSTED_LOGOS, WHY_BENEFITS, WORKFLOW_STEPS,
   TESTIMONIALS, CASE_STUDIES, CASE_STUDY_TEMPLATES, SECURITY_ITEMS, MOBILE_APPS, FAQ_ITEMS,
@@ -387,6 +389,15 @@ export function LandingWorkflow() {
 
 export function LandingPricing() {
   const [yearly, setYearly] = useState(false);
+  const [displayCurrency, setDisplayCurrency] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('apex_landing_currency');
+      return SUPPORTED_CURRENCIES.some(({ code }) => code === saved) ? saved : DEFAULT_CURRENCY;
+    } catch {
+      return DEFAULT_CURRENCY;
+    }
+  });
+  const { data: rates, isError: ratesError } = useCurrencyRates();
   const { plans, fallbackPlans, loading, isLive } = useLandingMarketing();
   const planList = plans || fallbackPlans.map((p) => ({
     ...p,
@@ -399,9 +410,29 @@ export function LandingPricing() {
 
   const formatPrice = (plan) => {
     const amount = yearly ? plan.yearly : plan.monthly;
-    const symbol = plan.currency === 'USD' ? '$' : `${plan.currency} `;
-    return `${symbol}${Number(amount).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+    const sourceCurrency = plan.currency || 'USD';
+    const convertedAmount = convertCurrency(amount, sourceCurrency, displayCurrency, rates);
+    return formatCurrency(
+      convertedAmount ?? amount,
+      convertedAmount === null ? sourceCurrency : displayCurrency,
+    );
   };
+
+  const rateNotice = rates?.stale
+    ? `Using saved reference rates from ${rates.as_of || 'an earlier date'}.`
+    : rates?.as_of
+      ? `Indicative reference rates as of ${rates.as_of}.`
+      : ratesError
+        ? 'Live conversion is unavailable; prices remain in each plan currency.'
+        : 'Converted prices are indicative; checkout uses the plan currency.';
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('apex_landing_currency', displayCurrency);
+    } catch {
+      // The selection remains active for this visit when browser storage is unavailable.
+    }
+  }, [displayCurrency]);
 
   return (
     <section id="pricing" className="lp-section" style={{ background: 'var(--lp-gray-50)' }} aria-labelledby="pricing-heading">
@@ -413,10 +444,26 @@ export function LandingPricing() {
             {isLive ? 'Live plans from your Apex Hub subscription catalog.' : 'Choose the plan that fits your institution.'}
             {loading && <span className="d-block small mt-1">Loading plans…</span>}
           </p>
-          <div className="lp-pricing-toggle mt-3">
-            <button type="button" className={!yearly ? 'active' : ''} onClick={() => setYearly(false)}>Monthly</button>
-            <button type="button" className={yearly ? 'active' : ''} onClick={() => setYearly(true)}>Yearly</button>
+          <div className="d-flex flex-wrap justify-content-center align-items-center gap-3 mt-3 mb-4">
+            <div className="lp-pricing-toggle mb-0" role="group" aria-label="Billing period">
+              <button type="button" className={!yearly ? 'active' : ''} aria-pressed={!yearly} onClick={() => setYearly(false)}>Monthly</button>
+              <button type="button" className={yearly ? 'active' : ''} aria-pressed={yearly} onClick={() => setYearly(true)}>Yearly</button>
+            </div>
+            <label className="d-flex align-items-center gap-2 small fw-semibold">
+              <span>Display currency</span>
+              <select
+                className="form-select form-select-sm w-auto"
+                value={displayCurrency}
+                onChange={(event) => setDisplayCurrency(event.target.value)}
+                aria-label="Display pricing in"
+              >
+                {SUPPORTED_CURRENCIES.map((currency) => (
+                  <option key={currency.code} value={currency.code}>{currency.code}</option>
+                ))}
+              </select>
+            </label>
           </div>
+          <p className="small text-muted text-center mt-n3 mb-4" role="status">{rateNotice}</p>
         </div>
         <div className={`lp-pricing-grid lp-pricing-grid--${planList.length}`}>
           {planList.map((plan, i) => (

@@ -1,17 +1,71 @@
 """Canonical subscription tier enforcement."""
 from __future__ import annotations
 
+import uuid
+from decimal import Decimal
+
 import pytest
 from django.core.management import call_command
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 
 from apps.core.constants import PlanSlug
+from apps.analytics.services import _sum_by_currency
 from apps.subscriptions.canonical_plans import ensure_canonical_plans, prune_orphan_plans
-from apps.subscriptions.models import Plan
+from apps.subscriptions.models import Plan, Subscription
+from apps.subscriptions.serializers import PlanSerializer
 
 
 @pytest.mark.django_db
 class TestCanonicalPlans:
+    def test_plan_currency_is_limited_and_editable_after_subscription(self, tenant):
+        currency_field = PlanSerializer().fields["currency"]
+        for currency in ("UGX", "USD", "KES", "RWF", "TZS"):
+            assert currency_field.run_validation(currency) == currency
+        with pytest.raises(ValidationError):
+            currency_field.run_validation("EUR")
+
+        plan = Plan.objects.create(
+            name="Currency test",
+            slug=f"currency-test-{uuid.uuid4().hex[:8]}",
+            currency="USD",
+            price_monthly=Decimal("10.00"),
+        )
+        Subscription.objects.create(
+            id=uuid.uuid4(),
+            tenant=tenant,
+            plan=plan,
+            status="active",
+        )
+        serializer = PlanSerializer(plan, data={"currency": "KES"}, partial=True)
+
+        assert serializer.is_valid(), serializer.errors
+        serializer.save()
+        plan.refresh_from_db()
+        assert plan.currency == "KES"
+
+        other_plan = Plan.objects.create(
+            name="Second currency test",
+            slug=f"currency-test-{uuid.uuid4().hex[:8]}",
+            currency="RWF",
+            price_monthly=Decimal("20.00"),
+        )
+        Subscription.objects.create(id=uuid.uuid4(), tenant=tenant, plan=other_plan, status="active")
+        totals = _sum_by_currency(
+            Subscription.objects.filter(
+                tenant=tenant,
+                status="active",
+                plan__in=[plan, other_plan],
+            ),
+            "plan__price_monthly",
+            "plan__currency",
+        )
+
+        assert totals == [
+            {"currency": "KES", "amount": 10.0},
+            {"currency": "RWF", "amount": 20.0},
+        ]
+
     def test_api_blocks_plan_creation(self, api_client, super_admin):
         api_client.force_authenticate(user=super_admin)
         response = api_client.post(

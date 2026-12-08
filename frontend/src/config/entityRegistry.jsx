@@ -244,14 +244,14 @@ export const ENTITY_REGISTRY = {
     columns: [
       { key: 'entry_date', label: 'Date', accessor: 'entry_date', sortable: true },
       { key: 'description', label: 'Description', accessor: 'description' },
-      { key: 'amount', label: 'Amount', accessor: 'amount' },
+      { key: 'amount', label: 'Amount (UGX)', accessor: 'amount' },
       { key: 'debit_account', label: 'Debit', accessor: 'debit_account' },
       { key: 'credit_account', label: 'Credit', accessor: 'credit_account' },
     ],
     formFields: [
       { name: 'entry_date', label: 'Date', type: 'date', required: true },
       { name: 'description', label: 'Description', required: true },
-      { name: 'amount', label: 'Amount', type: 'number', required: true },
+      { name: 'amount', label: 'Amount (UGX)', type: 'number', required: true },
       { name: 'debit_account', label: 'Debit Account', required: true },
       { name: 'credit_account', label: 'Credit Account', required: true },
       { name: 'reference', label: 'Reference' },

@@ -100,6 +100,7 @@ class SchoolSettingsView(APIView):
                     "city": tenant.city,
                     "country": tenant.country,
                     "timezone": tenant.timezone,
+                    "currency": tenant.currency,
                     "website": tenant.website,
                     "tagline": tenant.tagline,
                     "logo": branding.get("logo_url"),

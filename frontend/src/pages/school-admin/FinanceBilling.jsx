@@ -13,16 +13,14 @@ import {
   invoicesService,
 } from '../../services/moduleService';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useSchoolCurrency } from '../../hooks/useSchoolCurrency';
 import { extractApiError, notify } from '../../utils/notify';
-
-const formatUGX = (amount) => {
-  const n = Number(amount);
-  if (Number.isNaN(n)) return amount ?? '—';
-  return `UGX ${n.toLocaleString('en-UG', { minimumFractionDigits: 0 })}`;
-};
+import { formatCurrency } from '../../utils/currency';
 
 export function FinanceBilling() {
   const queryClient = useQueryClient();
+  const currency = useSchoolCurrency();
+  const formatMoney = (amount) => formatCurrency(amount, currency);
   const { canWriteFeature, canReadFeature } = usePermissions();
   const canBill = canWriteFeature('student_billing');
   const canView = canReadFeature('student_billing') || canReadFeature('invoice_generation');
@@ -72,11 +70,11 @@ export function FinanceBilling() {
     {
       key: 'total_amount',
       label: 'Total',
-      render: (row) => formatUGX(row.total_amount),
+      render: (row) => formatMoney(row.total_amount),
       searchValue: (row) => row.total_amount,
     },
     { key: 'status', label: 'Status', accessor: 'status' },
-  ], []);
+  ], [currency]);
 
   const handleBill = async () => {
     if (!schoolClass || !term) {

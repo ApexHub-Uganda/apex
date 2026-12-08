@@ -10,6 +10,7 @@ import CurrentRecordPanel from './CurrentRecordPanel';
 import { Modal } from './Modal';
 import StatusBadge from './StatusBadge';
 import { usePermissions } from '../hooks/usePermissions';
+import { formatCurrency } from '../utils/currency';
 import {
   classesService,
   termsService,
@@ -122,6 +123,8 @@ export function EntityListPage({
   config,
 }) {
   const queryClient = useQueryClient();
+  const { tenant } = useTenantContext();
+  const schoolCurrency = tenant?.currency || 'UGX';
   const { canWriteFeature, canWriteModule, isSchoolAdmin } = usePermissions();
   const isDepartmentFeature = featureKey === 'departments' || featureKey === 'hr_departments';
   const canManage = isSchoolAdmin
@@ -366,10 +369,18 @@ export function EntityListPage({
   };
 
   const columns = [
-    ...sanitizeListColumns(config.columns).map((col) => ({
-      ...col,
-      render: col.render || ((row) => formatCell(col, row, dynamicOptions)),
-    })),
+    ...sanitizeListColumns(config.columns).map((col) => {
+      const hasCurrencyLabel = /\bUGX\b/.test(col.label || '');
+      return {
+        ...col,
+        label: col.label?.replace(/\bUGX\b/g, schoolCurrency),
+        render: col.render || ((row) => (
+          hasCurrencyLabel
+            ? formatCurrency(row[col.accessor || col.key], schoolCurrency)
+            : formatCell(col, row, dynamicOptions)
+        )),
+      };
+    }),
     ...(canEditRecords ? [{
       key: 'actions',
       label: '',
@@ -535,7 +546,7 @@ export function EntityListPage({
             id={`field-${field.name}`}
           />
           <label className="form-check-label small" htmlFor={`field-${field.name}`}>
-            {field.checkboxLabel || field.label}
+            {(field.checkboxLabel || field.label)?.replace(/\bUGX\b/g, schoolCurrency)}
           </label>
         </div>
       );
@@ -605,7 +616,7 @@ export function EntityListPage({
 
       <PageHeader
         title={title}
-        subtitle={config.subtitle}
+        subtitle={config.subtitle?.replace(/\bUGX\b/g, schoolCurrency)}
         actions={(canCreate || (canEditRecords && config.allowBulkDelete)) && (
           <div className="d-flex gap-2">
             {canEditRecords && config.allowBulkDelete && config.service?.deleteAll && records.length > 0 && (
@@ -688,7 +699,7 @@ export function EntityListPage({
               >
                 {field.type !== 'checkbox' && (
                   <label className="form-label small fw-medium">
-                    {field.label}
+                    {field.label?.replace(/\bUGX\b/g, schoolCurrency)}
                     {field.required && <span className="text-danger ms-1">*</span>}
                   </label>
                 )}

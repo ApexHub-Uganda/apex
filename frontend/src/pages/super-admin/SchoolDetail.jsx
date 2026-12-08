@@ -11,6 +11,9 @@ import SchoolNameWithBadge from '../../components/SchoolNameWithBadge';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
 import ChangeSchoolPlanModal from '../../components/ChangeSchoolPlanModal';
+import { useCurrencyDisplay } from '../../context/CurrencyDisplayContext';
+import { useCurrencyRates } from '../../hooks/useCurrencyRates';
+import { formatCurrencyForDisplay } from '../../utils/currency';
 import SchoolDeleteModal from '../../components/SchoolDeleteModal';
 import { PageSkeleton } from '../../components/LoadingSkeleton';
 import { schoolsService } from '../../services/moduleService';
@@ -22,6 +25,8 @@ const formatDate = (value) => {
 };
 
 export function SchoolDetail() {
+  const { displayCurrency } = useCurrencyDisplay();
+  const { data: rates } = useCurrencyRates();
   const { schoolId } = useParams();
   const navigate = useNavigate();
   const [planModalOpen, setPlanModalOpen] = useState(false);
@@ -281,7 +286,7 @@ export function SchoolDetail() {
               </div>
               <div className="d-flex justify-content-between">
                 <span className="text-muted small">Monthly Amount</span>
-                <span className="fw-semibold">${Number(subscription.monthly_amount || 0).toFixed(2)}</span>
+                <span className="fw-semibold">{formatCurrencyForDisplay(subscription.monthly_amount, subscription.currency, displayCurrency, rates)}</span>
               </div>
               <div className="d-flex justify-content-between">
                 <span className="text-muted small">Renewal / Trial End</span>

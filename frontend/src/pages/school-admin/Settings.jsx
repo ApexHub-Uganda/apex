@@ -4,13 +4,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Link, Navigate } from 'react-router-dom';
 import {
-  FiSave, FiDroplet, FiShield, FiImage, FiFileText, FiMapPin, FiMail, FiPhone, FiGlobe, FiRotateCcw, FiUsers,
+  FiSave, FiDroplet, FiShield, FiImage, FiFileText, FiMapPin, FiMail, FiPhone, FiGlobe, FiRotateCcw, FiUsers, FiDollarSign,
 } from 'react-icons/fi';
 import PageHeader from '../../components/PageHeader';
 import { useTenant } from '../../hooks/useTenant';
 import { useAuth } from '../../hooks/useAuth';
 import { tenantService } from '../../services/tenantService';
 import { notify } from '../../utils/notify';
+import { DEFAULT_CURRENCY, SUPPORTED_CURRENCIES } from '../../utils/currency';
 
 const TIMEZONES = [
   { value: 'Africa/Nairobi', label: 'East Africa Time (Nairobi)' },
@@ -53,6 +54,7 @@ export function SchoolAdminSettings() {
     address: tenant?.address || '',
     city: tenant?.city || '',
     country: tenant?.country || 'Uganda',
+    currency: tenant?.currency || DEFAULT_CURRENCY,
     website: tenant?.website || '',
     tagline: tenant?.tagline || '',
     timezone: tenant?.timezone || 'Africa/Nairobi',
@@ -91,6 +93,7 @@ export function SchoolAdminSettings() {
       fd.append('address', formValues.address || '');
       fd.append('city', formValues.city || '');
       fd.append('country', formValues.country || '');
+      fd.append('currency', formValues.currency || DEFAULT_CURRENCY);
       fd.append('website', formValues.website || '');
       fd.append('tagline', formValues.tagline || '');
       fd.append('timezone', formValues.timezone || 'Africa/Nairobi');
@@ -252,7 +255,20 @@ export function SchoolAdminSettings() {
                     ))}
                   </select>
                 </div>
+                <div className="col-md-4">
+                  <label className="form-label small fw-medium d-flex align-items-center gap-1">
+                    <FiDollarSign size={14} /> School currency
+                  </label>
+                  <select className="form-select" {...register('currency')} disabled={!isSchoolAdmin}>
+                    {SUPPORTED_CURRENCIES.map((currency) => (
+                      <option key={currency.code} value={currency.code}>{currency.label}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
+              <p className="form-text mb-0">
+                Applies to monetary values for everyone at this school. Currency is locked after financial records exist; existing amounts are never converted automatically.
+              </p>
 
               <div className="row g-3 mt-1">
                 <div className="col-md-6">

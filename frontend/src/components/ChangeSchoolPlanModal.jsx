@@ -4,6 +4,9 @@ import { FiLayers } from 'react-icons/fi';
 import Modal from './Modal';
 import StatusBadge from './StatusBadge';
 import { plansService } from '../services/moduleService';
+import { useCurrencyDisplay } from '../context/CurrencyDisplayContext';
+import { useCurrencyRates } from '../hooks/useCurrencyRates';
+import { formatCurrencyForDisplay } from '../utils/currency';
 
 const STATUS_OPTIONS = [
   { value: 'trial', label: 'Trial' },
@@ -19,6 +22,8 @@ export function ChangeSchoolPlanModal({
   onSave,
   saving = false,
 }) {
+  const { displayCurrency } = useCurrencyDisplay();
+  const { data: rates } = useCurrencyRates();
   const [planSlug, setPlanSlug] = useState('');
   const [billingCycle, setBillingCycle] = useState('monthly');
   const [subscriptionStatus, setSubscriptionStatus] = useState('trial');
@@ -162,7 +167,7 @@ export function ChangeSchoolPlanModal({
         <div className="alert alert-light border small mt-3 mb-0">
           <strong>{selectedPlan.name}</strong>
           {' — '}
-          ${selectedPlan.price_monthly}/mo · ${selectedPlan.price_yearly}/yr
+          {formatCurrencyForDisplay(selectedPlan.price_monthly, selectedPlan.currency, displayCurrency, rates)}/mo · {formatCurrencyForDisplay(selectedPlan.price_yearly, selectedPlan.currency, displayCurrency, rates)}/yr
           <br />
           <span className="text-muted">
             {(selectedPlan.enabled_features_detail?.length

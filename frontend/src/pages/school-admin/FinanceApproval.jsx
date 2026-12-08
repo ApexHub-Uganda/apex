@@ -12,11 +12,14 @@ import {
   refundsService,
 } from '../../services/moduleService';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useSchoolCurrency } from '../../hooks/useSchoolCurrency';
 import { extractApiError, notify } from '../../utils/notify';
 import { ApexLoader } from '../../components/ApexLoader';
+import { formatCurrency } from '../../utils/currency';
 
 export function FinanceApproval() {
   const queryClient = useQueryClient();
+  const currency = useSchoolCurrency();
   const { canWriteFeature } = usePermissions();
   const canApprove = canWriteFeature('transaction_approval');
 
@@ -79,7 +82,7 @@ export function FinanceApproval() {
   const paymentColumns = useMemo(() => [
     { key: 'student_name', label: 'Student', accessor: 'student_name', sortable: true },
     { key: 'fee_name', label: 'Fee', accessor: 'fee_name' },
-    { key: 'amount_paid', label: 'Amount', accessor: 'amount_paid', sortable: true },
+    { key: 'amount_paid', label: 'Amount', render: (row) => formatCurrency(row.amount_paid, currency), sortable: true },
     { key: 'payment_date', label: 'Date', accessor: 'payment_date' },
     {
       key: 'actions',
@@ -103,12 +106,12 @@ export function FinanceApproval() {
         </div>
       ),
     },
-  ], [canApprove]);
+  ], [canApprove, currency]);
 
   const discountColumns = useMemo(() => [
     { key: 'student_name', label: 'Student', accessor: 'student_name', sortable: true },
     { key: 'discount_type', label: 'Type', accessor: 'discount_type' },
-    { key: 'amount', label: 'Amount', accessor: 'amount' },
+    { key: 'amount', label: 'Amount', render: (row) => formatCurrency(row.amount, currency) },
     {
       key: 'actions',
       label: '',
@@ -122,11 +125,11 @@ export function FinanceApproval() {
         </button>
       ),
     },
-  ], [canApprove]);
+  ], [canApprove, currency]);
 
   const refundColumns = useMemo(() => [
     { key: 'student_name', label: 'Student', accessor: 'student_name', sortable: true },
-    { key: 'amount', label: 'Amount', accessor: 'amount' },
+    { key: 'amount', label: 'Amount', render: (row) => formatCurrency(row.amount, currency) },
     {
       key: 'actions',
       label: '',
@@ -140,7 +143,7 @@ export function FinanceApproval() {
         </button>
       ),
     },
-  ], [canApprove]);
+  ], [canApprove, currency]);
 
   return (
     <div>
