@@ -21,6 +21,16 @@ def _frankfurter_response(base="USD"):
     return BytesIO(json.dumps(rows).encode("utf-8"))
 
 
+def _fallback_response(base="UGX"):
+    payload = {
+        "result": "success",
+        "base_code": base,
+        "time_last_update_utc": "Wed, 09 Dec 2026 00:02:32 +0000",
+        "rates": {code: 1.0 if code == base else 0.5 for code in CURRENCY_CODES},
+    }
+    return BytesIO(json.dumps(payload).encode("utf-8"))
+
+
 def setup_function():
     cache.clear()
 
@@ -33,6 +43,19 @@ def test_currency_rates_returns_validated_frankfurter_rates():
     assert set(payload["rates"]) == set(CURRENCY_CODES)
     assert payload["rates"]["USD"] == 1.0
     assert payload["as_of"] == "2026-12-08"
+    assert payload["stale"] is False
+
+
+def test_currency_rates_uses_fallback_provider_when_frankfurter_fails():
+    with patch(
+        "apps.platform.services.currency_rates.urlopen",
+        side_effect=[URLError("primary offline"), _fallback_response()],
+    ):
+        payload = get_currency_rates("UGX")
+
+    assert payload["base"] == "UGX"
+    assert set(payload["rates"]) == set(CURRENCY_CODES)
+    assert payload["source"] == "ExchangeRate-API"
     assert payload["stale"] is False
 
 
@@ -68,6 +91,18 @@ def test_currency_rates_still_works_when_cache_backend_fails():
 def test_currency_rates_endpoint_rejects_unsupported_base(api_client):
     response = api_client.get("/api/v1/platform/currency-rates/", {"base": "EUR"})
     assert response.status_code == 400
+
+
+def test_currency_rates_endpoint_uses_fallback_provider(api_client):
+    with patch(
+        "apps.platform.services.currency_rates.urlopen",
+        side_effect=[URLError("primary offline"), _fallback_response()],
+    ):
+        response = api_client.get("/api/v1/platform/currency-rates/", {"base": "UGX"})
+
+    assert response.status_code == 200
+    assert response.data["source"] == "ExchangeRate-API"
+    assert set(response.data["rates"]) == set(CURRENCY_CODES)
 
 
 def test_currency_rates_endpoint_returns_unavailable_without_cache(api_client):

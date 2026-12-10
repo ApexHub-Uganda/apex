@@ -14,6 +14,7 @@ FRESH_CACHE_SECONDS = 60 * 60
 STALE_CACHE_SECONDS = 7 * 24 * 60 * 60
 REQUEST_TIMEOUT_SECONDS = 5
 FRANKFURTER_RATES_URL = "https://api.frankfurter.dev/v2/rates"
+EXCHANGE_RATE_API_URL = "https://open.er-api.com/v6/latest"
 
 
 class CurrencyRatesUnavailable(Exception):
@@ -38,7 +39,7 @@ def _safe_cache_set(key: str, payload: dict, timeout: int) -> None:
         pass
 
 
-def _load_live_rates(base: str) -> dict:
+def _load_frankfurter_rates(base: str) -> dict:
     quotes = ",".join(code for code in CURRENCY_CODES if code != base)
     request = Request(
         f"{FRANKFURTER_RATES_URL}?base={base}&quotes={quotes}",
@@ -77,6 +78,53 @@ def _load_live_rates(base: str) -> dict:
         "as_of": min(dates) if dates else None,
         "source": "Frankfurter",
     }
+
+
+def _load_fallback_rates(base: str) -> dict:
+    request = Request(
+        f"{EXCHANGE_RATE_API_URL}/{base}",
+        headers={"User-Agent": "ApexHub/1.0"},
+    )
+    with urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+
+    source_rates = payload.get("rates") if isinstance(payload, dict) else None
+    if (
+        not isinstance(payload, dict)
+        or payload.get("result") != "success"
+        or payload.get("base_code") != base
+        or not isinstance(source_rates, dict)
+    ):
+        raise CurrencyRatesUnavailable("The fallback provider returned an invalid rate payload.")
+
+    rates = {base: 1.0}
+    for quote in CURRENCY_CODES:
+        if quote == base:
+            continue
+        try:
+            numeric_rate = float(source_rates[quote])
+        except (KeyError, TypeError, ValueError):
+            raise CurrencyRatesUnavailable("The fallback provider returned incomplete rates.") from None
+        if not math.isfinite(numeric_rate) or numeric_rate <= 0:
+            raise CurrencyRatesUnavailable("The fallback provider returned invalid rates.")
+        rates[quote] = numeric_rate
+
+    return {
+        "base": base,
+        "rates": rates,
+        "as_of": payload.get("time_last_update_utc"),
+        "source": "ExchangeRate-API",
+    }
+
+
+def _load_live_rates(base: str) -> dict:
+    try:
+        return _load_frankfurter_rates(base)
+    except (CurrencyRatesUnavailable, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError):
+        try:
+            return _load_fallback_rates(base)
+        except (CurrencyRatesUnavailable, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
+            raise CurrencyRatesUnavailable("Exchange rates are temporarily unavailable.") from exc
 
 
 def get_currency_rates(base: str) -> dict:
