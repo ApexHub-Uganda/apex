@@ -100,6 +100,9 @@ import { renderModuleHubRoutes, renderChildSubRoutes } from './config/schoolAdmi
 import { ApexLoader } from './components/ApexLoader';
 const HomeEntry = lazy(() => import('./pages/landing/HomeEntry'));
 const TermsPage = lazy(() => import('./pages/landing/TermsPage'));
+const AdmissionPortal = lazy(() => import('./pages/applicant/AdmissionPortal'));
+import AdmissionManagement from './pages/school-admin/AdmissionManagement';
+import AdmissionConfiguration from './pages/school-admin/AdmissionConfiguration';
 
 const Gated = ({ featureKey, featureKeys, children }) => (
   <FeatureGate featureKey={featureKey} featureKeys={featureKeys}>{children}</FeatureGate>
@@ -131,6 +134,7 @@ function AppRoutes() {
       </Route>
 
       <Route path="/maintenance" element={<Maintenance />} />
+      <Route path="/apply/*" element={<Suspense fallback={<ApexLoader />}><AdmissionPortal /></Suspense>} />
 
       {/* Super Admin portal */}
       <Route
@@ -172,6 +176,8 @@ function AppRoutes() {
         <Route path="students" element={<Gated featureKey={SCHOOL_ROUTE_FEATURES.students}><Students /></Gated>} />
         <Route path="students/new" element={<Gated featureKey="student_management"><StudentWorkspace /></Gated>} />
         <Route path="students/:studentId" element={<Gated featureKey="student_management"><StudentWorkspace /></Gated>} />
+        <Route path="admissions/applications" element={<Gated featureKey="admissions"><AdmissionManagement /></Gated>} />
+        <Route path="admissions/configuration" element={<ProtectedRoute roles={['school_admin', 'super_admin']}><Gated featureKey="admissions"><AdmissionConfiguration /></Gated></ProtectedRoute>} />
         <Route path="parents" element={<Gated featureKey="parent_management"><Parents /></Gated>} />
         <Route path="parents/new" element={<Gated featureKey="parent_management"><ParentWorkspace /></Gated>} />
         <Route path="parents/:parentId" element={<Gated featureKey="parent_management"><ParentWorkspace /></Gated>} />

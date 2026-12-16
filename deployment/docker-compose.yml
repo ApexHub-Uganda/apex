@@ -45,6 +45,7 @@ services:
     volumes:
       - ../backend:/app
       - ../media:/app/media
+      - ../private_media:/private_media
       - ../static:/app/staticfiles
     ports:
       - "8000:8000"

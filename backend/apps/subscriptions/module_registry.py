@@ -74,6 +74,7 @@ SCHOOL_MODULES: list[dict[str, Any]] = [
         ],
         "children": [
             {"feature_key": "admissions", "label": "Applications", "path": "/school-admin/admissions/applications", "icon": "FiUserPlus"},
+            {"feature_key": "admissions", "label": "Admission setup", "path": "/school-admin/admissions/configuration", "icon": "FiSettings"},
             {"feature_key": "admitted_students", "label": "Admitted Students", "path": "/school-admin/admissions/admitted", "icon": "FiCheckCircle"},
             {"feature_key": "admission_vacancies", "label": "Advertise", "path": "/school-admin/admissions/advertise", "icon": "FiRadio"},
             {"feature_key": "student_documents", "label": "Student Documents", "path": "/school-admin/admissions/documents", "icon": "FiFile"},

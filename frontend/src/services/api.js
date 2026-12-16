@@ -85,6 +85,10 @@ const AUTH_SKIP_PATHS = [
   '/tenants/register/',
   '/platform/settings/public/',
   '/subscriptions/plans/',
+  '/admissions/public/schools/',
+  '/admissions/public/vacancies/',
+  '/admissions/applicant-auth/request-code/',
+  '/admissions/applicant-auth/verify-code/',
 ];
 
 const resolveRequestPath = (url = '') => {

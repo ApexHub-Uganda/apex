@@ -87,6 +87,7 @@ export function LandingHero() {
           </p>
           <div className="lp-hero-actions">
             <Link to="/register" className="lp-btn lp-btn-primary">Start Free Trial</Link>
+            <Link to="/apply" className="lp-btn lp-btn-secondary">Find a school</Link>
             <a href="#contact" className="lp-btn lp-btn-secondary">Book Demo</a>
             <a href="#solutions" className="lp-btn lp-btn-ghost">
               <FiPlay size={16} /> Watch Overview

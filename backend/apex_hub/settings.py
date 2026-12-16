@@ -183,6 +183,7 @@ STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR.parent / "media"
+PRIVATE_MEDIA_ROOT = Path(env("PRIVATE_MEDIA_ROOT", default=str(BASE_DIR.parent / "private_media")))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -294,6 +295,8 @@ REST_FRAMEWORK = {
         "user": "1000/hour",
         "login": "10/minute",
         "password_reset": "5/hour",
+        "applicant_code": "5/hour",
+        "applicant_code_verify": "10/hour",
     },
 }
 

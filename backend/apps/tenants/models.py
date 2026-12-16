@@ -43,6 +43,10 @@ class Tenant(models.Model):
     secondary_color = models.CharField(max_length=7, default=COLOR_SECONDARY)
     accent_color = models.CharField(max_length=7, default=COLOR_ACCENT)
     tagline = models.CharField(max_length=255, blank=True)
+    admissions_directory_enabled = models.BooleanField(
+        default=False,
+        help_text="Allow this verified school to appear in the public learner admissions directory.",
+    )
 
     # Status
     status = models.CharField(max_length=20, choices=TenantStatus.CHOICES, default=TenantStatus.PENDING)
