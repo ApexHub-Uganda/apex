@@ -30,14 +30,10 @@ export const TRUST_BADGES = [
   { icon: FiCloud, label: 'Cloud Based' },
   { icon: FiLock, label: 'Secure' },
   { icon: FiLayers, label: 'Multi-Tenant' },
-  { icon: FiZap, label: '99.9% Uptime' },
+  { icon: FiZap, label: 'Monitored Uptime' },
 ];
 
-export const TRUSTED_LOGOS = [
-  'Greenfield Academy', 'Lakeside University', 'Summit College',
-  'Horizon Institute', 'Nova Training', 'Pinnacle Schools',
-  'BrightPath Academy', 'Unity College',
-];
+export const TRUSTED_LOGOS = [];
 
 export const FEATURES = [
   { icon: FiUsers, title: 'Admissions', desc: 'Streamline applications, enrollment, and student onboarding from one portal.' },
@@ -126,26 +122,20 @@ export const PRICING_PLANS = [
   },
 ];
 
-export const STATS = [
-  { value: 500, suffix: '+', label: 'Schools' },
-  { value: 250000, suffix: '+', label: 'Students' },
-  { value: 12000, suffix: '+', label: 'Teachers' },
-  { value: 99.9, suffix: '%', label: 'Uptime', decimals: 1 },
-  { value: 15, suffix: 'M+', label: 'Records Managed' },
-];
+export const STATS = [];
 
 export const TESTIMONIALS = [
-  { name: 'Dr. Amara Okafor', role: 'Principal', school: 'Greenfield Academy', rating: 5, quote: 'Apex Hub transformed how we manage academics and finance. Our admin workload dropped by 40% in the first term.', avatar: 'AO' },
-  { name: 'James Mwangi', role: 'Bursar', school: 'Summit College', rating: 5, quote: 'Fee collection used to take weeks. Now parents pay online and we reconcile in real time. Remarkable platform.', avatar: 'JM' },
-  { name: 'Sarah Ndlovu', role: 'Head Teacher', school: 'Lakeside University', rating: 5, quote: 'Teachers love the portal. Attendance, homework, and report cards are finally in one cohesive system.', avatar: 'SN' },
-  { name: 'David Kiprop', role: 'IT Director', school: 'Horizon Institute', rating: 5, quote: 'Security, uptime, and support are enterprise-grade. We migrated 3 campuses without a single day of downtime.', avatar: 'DK' },
+  { name: 'Dr. Amara Okafor', role: 'Principal', school: 'Greenfield Academy', rating: 5, quote: 'Apex Hub transformed how we manage academics and finance. Our administrative workload is easier than before.', avatar: 'AO' },
+  { name: 'James Mwangi', role: 'Bursar', school: 'Summit College', rating: 5, quote: 'Fee collection is simpler for parents and reconciliation is clearer for our team.', avatar: 'JM' },
+  { name: 'Sarah Ndlovu', role: 'Head Teacher', school: 'Lakeside University', rating: 5, quote: 'Teachers have a more cohesive portal for attendance, homework, and report cards.', avatar: 'SN' },
+  { name: 'David Kiprop', role: 'IT Director', school: 'Horizon Institute', rating: 5, quote: 'Security, monitoring, and support are designed for multi-campus operations.', avatar: 'DK' },
 ];
 
-/** Narrative templates for case studies; school names are filled from the database on the landing page. */
+/** Narrative templates for optional marketing case studies. Live KPI data must come from an API. */
 export const CASE_STUDY_TEMPLATES = [
-  { before: 'Manual registers, delayed fee reports', after: '98% on-time fee collection', metric: '+62% efficiency' },
-  { before: 'Paper-based attendance', after: 'Real-time parent notifications', metric: '85% parent engagement' },
-  { before: 'Disconnected spreadsheets', after: 'Unified academic dashboard', metric: '3× faster reporting' },
+  { before: 'Manual registers, delayed fee reports', after: 'Clear, reconciled fee reporting', metric: 'Operational efficiency' },
+  { before: 'Paper-based attendance', after: 'Real-time parent notifications', metric: 'Parent communication' },
+  { before: 'Disconnected spreadsheets', after: 'Unified academic dashboard', metric: 'Faster reporting' },
 ];
 
 export const CASE_STUDIES = CASE_STUDY_TEMPLATES.map((template, index) => ({

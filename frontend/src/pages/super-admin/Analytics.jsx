@@ -98,10 +98,18 @@ export function Analytics() {
           <motion.div className="apex-card p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <h5 className="fw-bold mb-3">Platform Health</h5>
             <div className="d-flex flex-column gap-3 mt-3">
-              <ProgressBar label="Uptime" value={health.uptime ?? 0} />
-              <ProgressBar label="Customer Satisfaction" value={health.customer_satisfaction ?? 0} color="var(--apex-secondary)" />
-              <ProgressBar label="Feature Adoption" value={health.feature_adoption ?? 0} />
-              <ProgressBar label="Support Resolution" value={health.support_resolution ?? 0} color="#059669" />
+              {health.uptime == null ? (
+                <div className="small text-muted">Uptime: Unavailable</div>
+              ) : <ProgressBar label="Uptime" value={health.uptime} />}
+              {health.customer_satisfaction == null ? (
+                <div className="small text-muted">Customer Satisfaction: Unavailable</div>
+              ) : <ProgressBar label="Customer Satisfaction" value={health.customer_satisfaction} color="var(--apex-secondary)" />}
+              {health.feature_adoption == null ? (
+                <div className="small text-muted">Feature Adoption: Unavailable</div>
+              ) : <ProgressBar label="Feature Adoption" value={health.feature_adoption} />}
+              {health.support_resolution == null ? (
+                <div className="small text-muted">Support Resolution: Unavailable</div>
+              ) : <ProgressBar label="Support Resolution" value={health.support_resolution} color="#059669" />}
             </div>
           </motion.div>
         </div>

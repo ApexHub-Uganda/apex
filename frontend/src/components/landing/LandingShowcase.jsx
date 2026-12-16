@@ -143,7 +143,10 @@ export function LandingShowcase({ theme = 'light' }) {
             role="tabpanel"
           >
             <div className="p-4">
-              <h3 className="h5 fw-bold mb-4">{content.title}</h3>
+              <div className="d-flex align-items-center justify-content-between mb-4">
+                <h3 className="h5 fw-bold mb-0">{content.title}</h3>
+                <span className="badge text-bg-light border">Illustrative preview</span>
+              </div>
               <div className="row g-3 mb-4">
                 {content.stats.map(([label, value]) => (
                   <div key={label} className="col-md-4">

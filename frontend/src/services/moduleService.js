@@ -189,8 +189,14 @@ const downloadBlob = async (response, fallbackName, expectedKinds = []) => {
     || 'application/octet-stream';
   const typedBlob = blob.type ? blob : new Blob([blob], { type: contentType });
   const disposition = response.headers?.['content-disposition'] || '';
-  const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^\";]+)"?/i);
-  const filename = decodeURIComponent((match?.[1] || fallbackName).replace(/["']/g, ''));
+  const rawFilename = disposition
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => /^filename\*?=/i.test(part));
+  const filenameValue = rawFilename
+    ? rawFilename.replace(/^filename\*?=/i, '').replace(/^UTF-8''/i, '').replace(/^["']|["']$/g, '').trim()
+    : fallbackName;
+  const filename = decodeURIComponent(filenameValue);
   const url = window.URL.createObjectURL(typedBlob);
   const link = document.createElement('a');
   link.href = url;
@@ -927,7 +933,19 @@ export const notificationsService = {
     const body = r?.data ?? r;
     return { ...(body?.data ?? body), message: body?.message };
   }),
-  getSummary: () => api.get('/communication/notifications/summary/').then((r) => unwrapData(r)),
+};
+
+export const hrWorkspaceService = {
+  get: () => api.get('/hr/workspace/').then((r) => unwrapData(r)),
+};
+export const hrAnalyticsService = {
+  get: () => api.get('/hr/analytics/').then((r) => unwrapData(r)),
+};
+export const libraryWorkspaceService = {
+  get: () => api.get('/library/workspace/').then((r) => unwrapData(r)),
+};
+export const hostelWorkspaceService = {
+  get: () => api.get('/hostel/workspace/').then((r) => unwrapData(r)),
 };
 
 export default {
@@ -953,6 +971,10 @@ export default {
   communicationService,
   notificationsService,
   notificationFeedService,
+  hrWorkspaceService,
+  hrAnalyticsService,
+  libraryWorkspaceService,
+  hostelWorkspaceService,
 };
 
 

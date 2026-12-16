@@ -168,8 +168,14 @@ export const tenantService = {
       throw new Error(message);
     }
     const disposition = response.headers?.['content-disposition'] || '';
-    const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^\";]+)"?/i);
-    const filename = decodeURIComponent((match?.[1] || 'pdf-template-preview.pdf').replace(/["']/g, ''));
+    const rawFilename = disposition
+      .split(';')
+      .map((part) => part.trim())
+      .find((part) => /^filename\*?=/i.test(part));
+    const filenameValue = rawFilename
+      ? rawFilename.replace(/^filename\*?=/i, '').replace(/^UTF-8''/i, '').replace(/^["']|["']$/g, '').trim()
+      : 'pdf-template-preview.pdf';
+    const filename = decodeURIComponent(filenameValue);
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;

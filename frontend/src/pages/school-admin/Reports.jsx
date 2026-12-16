@@ -6,27 +6,16 @@ import DataTable from '../../components/DataTable';
 import StatusBadge from '../../components/StatusBadge';
 import { reportsService } from '../../services/moduleService';
 
-const MOCK_REPORTS = [
-  { id: 1, name: 'Student Enrollment Report', type: 'Academic', generated_at: '2026-06-30', generated_by: 'School Admin', status: 'active' },
-  { id: 2, name: 'Fee Collection Summary', type: 'Finance', generated_at: '2026-06-28', generated_by: 'School Admin', status: 'active' },
-  { id: 3, name: 'Attendance Monthly Report', type: 'Academic', generated_at: '2026-06-25', generated_by: 'School Admin', status: 'active' },
-  { id: 4, name: 'Staff Payroll Report', type: 'HR', generated_at: '2026-06-01', generated_by: 'School Admin', status: 'active' },
-];
-
 const REPORT_TYPES = ['Academic', 'Finance', 'HR', 'Attendance', 'Inventory'];
 
 export function Reports() {
   const [typeFilter, setTypeFilter] = useState('');
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['reports', typeFilter],
     queryFn: async () => {
-      try {
-        const result = await reportsService.list({ type: typeFilter });
-        return result?.results || result || [];
-      } catch {
-        return typeFilter ? MOCK_REPORTS.filter((r) => r.type === typeFilter) : MOCK_REPORTS;
-      }
+      const result = await reportsService.list({ type: typeFilter });
+      return result?.results || result || [];
     },
   });
 
@@ -41,6 +30,9 @@ export function Reports() {
           </button>
         }
       />
+      {isError && (
+        <div className="alert alert-danger">Unable to load reports from the server.</div>
+      )}
       <DataTable
         columns={[
           { key: 'name', label: 'Report Name', accessor: 'name', sortable: true },

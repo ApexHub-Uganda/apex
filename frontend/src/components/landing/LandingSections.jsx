@@ -326,9 +326,9 @@ export function LandingWhy() {
               </div>
               <div className="p-4">
                 <div className="lp-dash-stats mb-3">
-                  <div className="lp-dash-stat"><div className="lp-dash-stat-label">Efficiency</div><div className="lp-dash-stat-value">+62%</div></div>
-                  <div className="lp-dash-stat"><div className="lp-dash-stat-label">Time Saved</div><div className="lp-dash-stat-value">18hrs/wk</div></div>
-                  <div className="lp-dash-stat"><div className="lp-dash-stat-label">Satisfaction</div><div className="lp-dash-stat-value">4.9/5</div></div>
+                  <div className="lp-dash-stat"><div className="lp-dash-stat-label">Efficiency</div><div className="lp-dash-stat-value">Live</div></div>
+                  <div className="lp-dash-stat"><div className="lp-dash-stat-label">Time Saved</div><div className="lp-dash-stat-value">Measured</div></div>
+                  <div className="lp-dash-stat"><div className="lp-dash-stat-label">Satisfaction</div><div className="lp-dash-stat-value">Verified</div></div>
                 </div>
                 <div className="p-3 rounded-3" style={{ background: 'color-mix(in srgb, var(--lp-primary) 8%, var(--lp-surface-raised))' }}>
                   <p className="small mb-0 fw-medium text-muted">Why institutions choose Apex Hub</p>
@@ -784,9 +784,9 @@ export function LandingPremiumExtras() {
             <div className="lp-extra-card" data-aos="fade-up">
               <h3 className="h6 fw-bold mb-3">Customer Success Metrics</h3>
               <div className="row g-2 text-center">
-                <div className="col-4"><div className="lp-dash-stat"><div className="lp-dash-stat-value" style={{ fontSize: '1.1rem' }}>98%</div><div className="lp-dash-stat-label">Retention</div></div></div>
-                <div className="col-4"><div className="lp-dash-stat"><div className="lp-dash-stat-value" style={{ fontSize: '1.1rem' }}>4.9</div><div className="lp-dash-stat-label">NPS Score</div></div></div>
-                <div className="col-4"><div className="lp-dash-stat"><div className="lp-dash-stat-value" style={{ fontSize: '1.1rem' }}>24h</div><div className="lp-dash-stat-label">Support SLA</div></div></div>
+                <div className="col-4"><div className="lp-dash-stat"><div className="lp-dash-stat-value" style={{ fontSize: '1.1rem' }}>Live</div><div className="lp-dash-stat-label">Retention</div></div></div>
+                <div className="col-4"><div className="lp-dash-stat"><div className="lp-dash-stat-value" style={{ fontSize: '1.1rem' }}>Survey</div><div className="lp-dash-stat-label">NPS Score</div></div></div>
+                <div className="col-4"><div className="lp-dash-stat"><div className="lp-dash-stat-value" style={{ fontSize: '1.1rem' }}>Tracked</div><div className="lp-dash-stat-label">Support SLA</div></div></div>
               </div>
             </div>
             <div className="lp-extra-card" data-aos="fade-up" data-aos-delay="80">
