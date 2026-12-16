@@ -10,6 +10,7 @@ import CurrentRecordPanel from './CurrentRecordPanel';
 import { Modal } from './Modal';
 import StatusBadge from './StatusBadge';
 import { usePermissions } from '../hooks/usePermissions';
+import { useTenant } from '../hooks/useTenant';
 import { formatCurrency } from '../utils/currency';
 import {
   classesService,
@@ -123,7 +124,7 @@ export function EntityListPage({
   config,
 }) {
   const queryClient = useQueryClient();
-  const { tenant } = useTenantContext();
+  const { tenant } = useTenant();
   const schoolCurrency = tenant?.currency || 'UGX';
   const { canWriteFeature, canWriteModule, isSchoolAdmin } = usePermissions();
   const isDepartmentFeature = featureKey === 'departments' || featureKey === 'hr_departments';
