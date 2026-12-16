@@ -32,6 +32,41 @@ export const authService = {
     return data;
   },
 
+  async getGoogleNonce(intent = 'signin') {
+    const path = intent === 'link' ? '/auth/google/link-nonce/' : '/auth/google/nonce/';
+    const { data } = await api.get(path);
+    return data?.data ?? data;
+  },
+
+  async loginWithGoogle({ code, state }, remember = true) {
+    const { data: raw } = await api.post('/auth/google/', { code, state }, {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    });
+    const payload = raw?.data?.access ? raw.data : raw;
+    if (!payload?.access || !payload?.refresh || !payload?.user) {
+      const error = new Error(raw?.message || 'Google sign-in response was incomplete.');
+      error.response = { status: 502, data: raw };
+      throw error;
+    }
+    setStoredTokens(payload.access, payload.refresh, remember);
+    const tenantId = payload.user.tenant || payload.user.tenant_id;
+    if (tenantId) localStorage.setItem('apex_tenant_id', tenantId);
+    else localStorage.removeItem('apex_tenant_id');
+    return payload;
+  },
+
+  async linkGoogleIdentity({ code, state }) {
+    const { data } = await api.post('/auth/google/link/', { code, state }, {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    });
+    return data?.data ?? data;
+  },
+
+  async getGoogleIdentityStatus() {
+    const { data } = await api.get('/auth/google/status/');
+    return data?.data ?? data;
+  },
+
   async register(userData) {
     const { data } = await api.post('/auth/register/', userData);
     return data;

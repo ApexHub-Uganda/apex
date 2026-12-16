@@ -8,6 +8,7 @@ Django 5 + Django REST Framework. Entry point: `backend/apex_hub/urls.py` → `/
 |-----|---------|
 | `core` | Base models, permissions, pagination, exceptions, seed commands |
 | `accounts` | User model, JWT auth, login history |
+| `admissions` | Tenant-scoped vacancies, applicant portal/session, applications, private documents and enrollment bridge |
 | `tenants` | Schools, onboarding, suspension, branding |
 | `subscriptions` | Plans, features, subscriptions, payments, upgrades, lifecycle |
 | `platform` | Super-admin: settings, broadcasts, ads, maintenance, integrations |
@@ -49,6 +50,8 @@ class BaseModel(models.Model):
 No `tenant` FK. Used for cross-tenant platform configuration and broadcasts.
 
 ## Adding a new API resource
+
+Existing domain-specific implementation guides: [Admissions portal](ADMISSIONS_PORTAL.md) and [Google sign-in](GOOGLE_SIGN_IN.md). Read these before extending applicant identity, admission form versions, tenant boundaries or account linking.
 
 ### 1. Model + migration
 

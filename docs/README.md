@@ -20,6 +20,8 @@ Central index for integrating, extending, and operating Apex Hub.
 
 | Topic | Document |
 |-------|----------|
+| Multi-school applicant portal and admissions | [ADMISSIONS_PORTAL.md](ADMISSIONS_PORTAL.md) |
+| Google sign-in and account linking | [GOOGLE_SIGN_IN.md](GOOGLE_SIGN_IN.md) |
 | Platform broadcasts (email / SMS / WhatsApp) | [BROADCAST_INTEGRATIONS.md](BROADCAST_INTEGRATIONS.md) |
 | Email service (SMTP, school messaging, customization) | [EMAIL_SERVICE.md](EMAIL_SERVICE.md) |
 | Messaging provider adapters (code-level) | [../backend/apps/platform/services/providers/README.md](../backend/apps/platform/services/providers/README.md) |
@@ -44,8 +46,9 @@ Central index for integrating, extending, and operating Apex Hub.
 
 ### Connecting external services
 1. [INTEGRATIONS.md](INTEGRATIONS.md)
-2. [BROADCAST_INTEGRATIONS.md](BROADCAST_INTEGRATIONS.md) (if messaging)
-3. Provider README under `backend/apps/platform/services/providers/`
+2. [GOOGLE_SIGN_IN.md](GOOGLE_SIGN_IN.md) (if configuring Google sign-in)
+3. [BROADCAST_INTEGRATIONS.md](BROADCAST_INTEGRATIONS.md) (if messaging)
+4. Provider README under `backend/apps/platform/services/providers/`
 
 ## Change checklist (any feature)
 

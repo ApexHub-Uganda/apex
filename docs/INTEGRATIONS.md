@@ -127,6 +127,7 @@ See [API.md](API.md) — Subscription payments section.
 
 ## Related docs
 
+- [GOOGLE_SIGN_IN.md](GOOGLE_SIGN_IN.md) — Google Identity Services authentication configuration (not a Google API integration; no Google API scopes are used)
 - [BROADCAST_INTEGRATIONS.md](BROADCAST_INTEGRATIONS.md)
 - [DEPLOYMENT.md](DEPLOYMENT.md)
 - [BACKEND.md](BACKEND.md)

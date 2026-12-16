@@ -227,6 +227,41 @@ class UserDevice(models.Model):
         indexes = [models.Index(fields=["user", "platform"])]
 
 
+class GoogleIdentity(models.Model):
+    """A Google OpenID identity explicitly linked to an Apex Hub user."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="google_identities")
+    provider = models.CharField(max_length=30, default="google")
+    provider_user_id = models.CharField(max_length=255)
+    email_at_linking = models.EmailField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "provider_user_id"], name="uniq_external_identity_subject",
+            ),
+            models.UniqueConstraint(fields=["user", "provider"], name="uniq_user_external_provider"),
+        ]
+        indexes = [models.Index(fields=["user", "provider"])]
+
+
+class GoogleAuthNonce(models.Model):
+    """Database-backed, single-use GIS challenge shared across all app workers."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    nonce_hash = models.CharField(max_length=64, unique=True)
+    intent = models.CharField(max_length=10, choices=[("signin", "Sign in"), ("link", "Link")])
+    expires_at = models.DateTimeField(db_index=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["intent", "expires_at"])]
+
+
 class LoginHistory(models.Model):
     """Login attempt history."""
 

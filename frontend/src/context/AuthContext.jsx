@@ -65,6 +65,16 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const loginWithGoogle = async (credential, remember = true) => {
+    const data = await authService.loginWithGoogle(credential, remember);
+    setUser(data.user);
+    setIsAuthenticated(true);
+    localStorage.setItem('apex_user_email', data.user.email);
+    await queryClient.invalidateQueries({ queryKey: ['tenant'] });
+    await queryClient.invalidateQueries({ queryKey: ['school-admin-dashboard'] });
+    return data;
+  };
+
   const logout = async () => {
     await authService.logout();
     clearSession();
@@ -118,6 +128,7 @@ export function AuthProvider({ children }) {
         loading,
         isAuthenticated,
         login,
+        loginWithGoogle,
         logout,
         switchRole,
         updateUser,

@@ -1,0 +1,67 @@
+.google-identity-control {
+  width: 100%;
+  text-align: center;
+}
+
+.google-identity-control-left {
+  text-align: left;
+}
+
+.google-identity-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--apex-primary, #0f766e);
+  font: 600 0.95rem/1.3 var(--apex-font, inherit);
+  cursor: pointer;
+  transition: color 160ms ease, transform 120ms ease, opacity 160ms ease;
+}
+
+.google-identity-button:hover:not(:disabled) {
+  color: var(--apex-primary-dark, #0d5f58);
+  transform: translateY(-1px);
+}
+
+.google-identity-button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.google-identity-button:focus-visible {
+  outline: 2px solid var(--apex-primary-light, #14b8a6);
+  outline-offset: 3px;
+}
+
+.google-identity-button:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.google-identity-logo {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.google-login-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  color: #74868c;
+  font-size: 0.82rem;
+}
+
+.google-login-divider::before,
+.google-login-divider::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: rgba(100, 120, 130, 0.22);
+}
