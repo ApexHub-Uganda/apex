@@ -53,6 +53,7 @@ def get_trusted_schools(limit: int = TRUSTED_SCHOOLS_LIMIT) -> list[dict[str, st
 
 def _platform_stats() -> list[dict[str, Any]]:
     from apps.accounts.models import User
+    from apps.platform.models import PlatformMetrics
     from apps.students.models import Student
     from apps.staff.models import Staff
     from apps.tenants.models import Tenant
@@ -67,11 +68,25 @@ def _platform_stats() -> list[dict[str, Any]]:
     records = total_students + Staff.objects.filter(is_deleted=False).count()
     records_label = f"{records:,}" if records < 1_000_000 else f"{records // 1_000_000}M+"
 
+    uptime = float(PlatformMetrics.get_current().uptime_percent)
+    try:
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.platform.models import SystemHealthLog
+
+        recent_logs = SystemHealthLog.objects.filter(created_at__gte=timezone.now() - timedelta(days=30))
+        if recent_logs.exists():
+            healthy_count = recent_logs.filter(status="healthy").count()
+            uptime = round((healthy_count / recent_logs.count()) * 100, 2)
+    except Exception:
+        # The persisted platform uptime is the durable fallback if telemetry is temporarily unavailable.
+        pass
+
     return [
         {"value": active_schools, "suffix": "+", "label": "Schools", "decimals": 0},
         {"value": total_students, "suffix": "+", "label": "Students", "decimals": 0},
         {"value": total_teachers, "suffix": "+", "label": "Teachers", "decimals": 0},
-        {"value": 99.9, "suffix": "%", "label": "Uptime SLA", "decimals": 1},
+        {"value": uptime, "suffix": "%", "label": "Uptime SLA", "decimals": 1},
         {"value": records, "suffix": "", "label": "Records Managed", "decimals": 0, "display": records_label},
     ]
 

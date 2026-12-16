@@ -1124,9 +1124,21 @@ def get_platform_analytics() -> dict[str, Any]:
         },
         "platform_health": {
             "uptime": float(health["uptime_percent"]),
-            "customer_satisfaction": float(metrics.customer_satisfaction_percent),
-            "feature_adoption": float(metrics.feature_adoption_percent),
-            "support_resolution": float(metrics.support_resolution_percent),
+            "customer_satisfaction": (
+                float(metrics.customer_satisfaction_percent)
+                if metrics.customer_satisfaction_percent > 0
+                else None
+            ),
+            "feature_adoption": (
+                float(metrics.feature_adoption_percent)
+                if metrics.feature_adoption_percent > 0
+                else None
+            ),
+            "support_resolution": (
+                float(metrics.support_resolution_percent)
+                if metrics.support_resolution_percent > 0
+                else None
+            ),
         },
         "summary": {
             "total_schools": Tenant.objects.count(),
