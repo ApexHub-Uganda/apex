@@ -6,6 +6,7 @@ import logging
 from typing import Callable
 
 from django.http import HttpRequest, HttpResponse
+from django.contrib.auth import get_user_model
 
 from apps.audit.models import AuditLog
 from apps.core.mixins import get_client_ip
@@ -36,7 +37,10 @@ class AuditMiddleware:
             user = getattr(request, "user", None)
             tenant = TenantContext.get_tenant()
 
-            if not user or not user.is_authenticated:
+            if not user or not user.is_authenticated or not isinstance(user, get_user_model()):
+                # Platform-level applicant accounts deliberately span multiple
+                # tenants and cannot be stored in AuditLog.user (the staff User FK).
+                # Their school-scoped actions are recorded by AdmissionEvent instead.
                 return
 
             action_map = {
@@ -49,8 +53,8 @@ class AuditMiddleware:
             resource_type = self._extract_resource_type(request.path)
 
             AuditLog.objects.create(
-                tenant=tenant or (user.tenant if user and user.is_authenticated else None),
-                user=user if user and user.is_authenticated else None,
+                tenant=tenant or getattr(user, "tenant", None),
+                user=user,
                 action=action_map.get(request.method, request.method.lower()),
                 resource_type=resource_type,
                 resource_id=self._extract_resource_id(request.path),

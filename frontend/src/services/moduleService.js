@@ -486,6 +486,11 @@ export const admissionApplicationsService = {
       const body = r?.data ?? r;
       return { ...(body?.data ?? body), message: body?.message };
     }),
+  decide: (id, payload = {}) =>
+    api.post(`${admissionApplicationsBase}${id}/decide/`, payload).then((r) => {
+      const body = r?.data ?? r;
+      return { ...(body?.data ?? body), message: body?.message };
+    }),
 };
 export const admittedStudentsService = createCrudService('/admissions/admitted/');
 export const admissionVacanciesService = {
@@ -495,6 +500,16 @@ export const admissionVacanciesService = {
       const body = r?.data ?? r;
       return { ...(body?.data ?? body), message: body?.message };
     }),
+};
+export const admissionIntakesService = createCrudService('/admissions/intakes/');
+export const admissionFormVersionsService = {
+  ...createCrudService('/admissions/form-versions/'),
+  publish: (id) => api.post(`/admissions/form-versions/${id}/publish/`).then((r) => unwrapData(r)),
+  retire: (id) => api.post(`/admissions/form-versions/${id}/retire/`).then((r) => unwrapData(r)),
+};
+export const admissionConfigurationService = {
+  get: () => api.get('/admissions/configuration/').then((r) => unwrapData(r)),
+  update: (payload) => api.patch('/admissions/configuration/', payload).then((r) => unwrapData(r)),
 };
 /** @deprecated Use admissionApplicationsService */
 export const admissionsService = admissionApplicationsService;
