@@ -12,6 +12,7 @@ import { filterSchoolAdminNavItems } from '../utils/navAccess';
 import { useAuth } from '../hooks/useAuth';
 import { useTenant } from '../hooks/useTenant';
 import { PageLoader } from '../components/ApexLoader';
+import ErrorBoundary from '../components/ErrorBoundary';
 
 export function SchoolAdminLayout() {
   const location = useLocation();
@@ -101,10 +102,14 @@ export function SchoolAdminLayout() {
                       <div className="alert alert-warning small mb-3">
                         Your school account is awaiting final approval, but your assigned plan modules are available below.
                       </div>
-                      <Outlet />
+                      <ErrorBoundary key={location.pathname}>
+                        <Outlet />
+                      </ErrorBoundary>
                     </>
                   ) : (
-                    <Outlet />
+                    <ErrorBoundary key={location.pathname}>
+                      <Outlet />
+                    </ErrorBoundary>
                   )}
                 </>
               )}

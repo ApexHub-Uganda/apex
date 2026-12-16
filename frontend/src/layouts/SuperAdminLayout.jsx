@@ -6,6 +6,7 @@ import Navbar from '../components/Navbar';
 import { superAdminNav } from '../config/navigation';
 import MaintenanceBanner from '../components/MaintenanceBanner';
 import { CurrencyDisplayProvider } from '../context/CurrencyDisplayContext';
+import ErrorBoundary from '../components/ErrorBoundary';
 
 export function SuperAdminLayout() {
   const location = useLocation();
@@ -43,7 +44,9 @@ export function SuperAdminLayout() {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
               >
-                <Outlet />
+                <ErrorBoundary key={location.pathname}>
+                  <Outlet />
+                </ErrorBoundary>
               </motion.div>
             </AnimatePresence>
           </main>
