@@ -7,6 +7,7 @@ import { superAdminNav } from '../config/navigation';
 import MaintenanceBanner from '../components/MaintenanceBanner';
 import { CurrencyDisplayProvider } from '../context/CurrencyDisplayContext';
 import ErrorBoundary from '../components/ErrorBoundary';
+import { PrivacyFooterLinks } from '../components/PrivacyNotice';
 
 export function SuperAdminLayout() {
   const location = useLocation();
@@ -50,6 +51,7 @@ export function SuperAdminLayout() {
               </motion.div>
             </AnimatePresence>
           </main>
+          <div className="px-3 px-lg-4 py-2 text-end"><PrivacyFooterLinks /></div>
         </div>
       </div>
     </CurrencyDisplayProvider>

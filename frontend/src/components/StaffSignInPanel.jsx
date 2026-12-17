@@ -7,14 +7,18 @@ import { formatAccuracy, getAttendancePosition, isSecureGeolocationContext } fro
 import { assertPlatformAuthenticator, isWebAuthnSupported, registerPlatformAuthenticator } from '../utils/webauthn';
 import { useLiveGeolocation } from '../hooks/useLiveGeolocation';
 import { extractApiError, notify } from '../utils/notify';
+import { useAuth } from '../hooks/useAuth';
+import { privacyPageUrl } from '../utils/privacyLinks';
 
 /**
  * Compact staff sign-in for role dashboards.
  * Check-in is shared across dual roles; biometric required after GPS.
  */
 export function StaffSignInPanel() {
+  const { isSchoolAdmin, isSuperAdmin } = useAuth();
+  const canViewLiveMap = Boolean(isSchoolAdmin || isSuperAdmin);
   const queryClient = useQueryClient();
-  const live = useLiveGeolocation({ enabled: true });
+  const live = useLiveGeolocation({ enabled: canViewLiveMap });
 
   const { data, isLoading } = useQuery({
     queryKey: ['staff-attendance-status'],
@@ -105,7 +109,7 @@ export function StaffSignInPanel() {
   });
 
   const busy = checkIn.isPending || checkOut.isPending;
-  const canCheckIn = data?.has_staff_profile && !data?.checked_in;
+  const canCheckIn = data?.has_staff_profile && !data?.checked_in && data?.availability?.available !== false;
   const canCheckOut = data?.has_staff_profile && data?.checked_in && !data?.checked_out;
   const geofenceOn = Boolean(data?.geofence?.is_enabled);
   const alreadyIn = Boolean(data?.checked_in && !data?.checked_out);
@@ -136,6 +140,9 @@ export function StaffSignInPanel() {
         </p>
       ) : (
         <>
+          {data?.availability?.available === false && (
+            <p className="small text-warning mb-3" role="status">{data.availability.reason}</p>
+          )}
           <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
             <span className={`badge ${data?.checked_out ? 'text-bg-secondary' : data?.checked_in ? 'text-bg-success' : 'text-bg-light border'}`}>
               {data?.checked_out
@@ -153,7 +160,7 @@ export function StaffSignInPanel() {
               <FiKey size={12} />
               {enrolled ? 'Biometric ready' : 'Enroll biometric'}
             </span>
-            {live.best?.accuracy_m != null && (
+            {canViewLiveMap && live.best?.accuracy_m != null && (
               <span className="small text-muted">GPS {formatAccuracy(live.best.accuracy_m)}</span>
             )}
           </div>
@@ -163,6 +170,10 @@ export function StaffSignInPanel() {
               Already signed in for today — switching roles will not ask you to sign in again.
             </p>
           )}
+
+          <p className="small text-muted mb-3">
+            Browser location is requested during staff check-in and may be requested at check-out. Coordinates and accuracy may be recorded with attendance. See the <a href={privacyPageUrl('privacy-policy.html#data')}>privacy notice</a>.
+          </p>
 
           <div className="d-flex flex-wrap gap-2">
             <button

@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, Polygon, Marker, Popup, Circle, useMapEvents, 
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { getCurrentPosition } from '../utils/geolocation';
+import { readFunctionalPreference, writeFunctionalPreference } from '../utils/consentStorage';
 
 // Fix default marker icons under Vite bundling
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
@@ -86,7 +87,7 @@ const BASEMAP_ORDER = ['streets', 'satellite', 'hybrid'];
 
 function readStoredBasemap() {
   try {
-    const raw = localStorage.getItem(BASEMAP_STORAGE_KEY);
+    const raw = readFunctionalPreference(BASEMAP_STORAGE_KEY);
     if (raw && BASEMAP_LAYERS[raw]) return raw;
   } catch {
     // ignore private-mode storage errors
@@ -266,7 +267,7 @@ export function SchoolBoundaryMap({
     if (!BASEMAP_LAYERS[id]) return;
     setBasemap(id);
     try {
-      localStorage.setItem(BASEMAP_STORAGE_KEY, id);
+      writeFunctionalPreference(BASEMAP_STORAGE_KEY, id);
     } catch {
       // ignore
     }

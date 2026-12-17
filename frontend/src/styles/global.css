@@ -720,6 +720,13 @@ a:hover {
   color: #fff;
 }
 
+:root:not([data-theme='dark']) .apex-sidebar-header .apex-logo-icon {
+  box-sizing: border-box;
+  padding: 3px;
+  border-radius: 8px;
+  background: #fff;
+}
+
 .apex-sidebar.is-collapsed .apex-sidebar-header {
   flex-direction: column;
   justify-content: center;

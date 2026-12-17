@@ -19,6 +19,11 @@ from apps.attendance.geofence_views import (
     StaffCheckInView,
     StaffCheckOutView,
 )
+from apps.attendance.staff_signin_views import (
+    StaffSignInCalendarOverrideDetailView,
+    StaffSignInCalendarOverrideListCreateView,
+    StaffSignInScheduleView,
+)
 from apps.attendance.views import (
     AttendanceRecordViewSet,
     LessonAttendanceBulkView,
@@ -41,6 +46,9 @@ urlpatterns = [
     path("geofence/", SchoolGeofenceView.as_view(), name="school-geofence"),
     path("location-check/", LocationCheckView.as_view(), name="location-check"),
     path("staff/status/", StaffAttendanceStatusView.as_view(), name="staff-attendance-status"),
+    path("staff/sign-in-schedule/", StaffSignInScheduleView.as_view(), name="staff-sign-in-schedule"),
+    path("staff/sign-in-calendar/", StaffSignInCalendarOverrideListCreateView.as_view(), name="staff-sign-in-calendar"),
+    path("staff/sign-in-calendar/<uuid:override_id>/", StaffSignInCalendarOverrideDetailView.as_view(), name="staff-sign-in-calendar-detail"),
     path("staff/check-in/", StaffCheckInView.as_view(), name="staff-check-in"),
     path("staff/check-out/", StaffCheckOutView.as_view(), name="staff-check-out"),
     path("", include(router.urls)),

@@ -6,10 +6,13 @@ from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
+from apps.core.constants import UserRole, normalize_role
 
 from apps.attendance.geofence import evaluate_location, geofence_payload, get_geofence
 from apps.attendance.models import AttendanceRecord
+from apps.attendance.staff_signin_schedule import staff_signin_availability, tenant_timezone
 from apps.staff.models import Staff
+from apps.tenants.role_permissions import user_is_school_admin
 
 
 class StaffAttendanceError(Exception):
@@ -47,7 +50,7 @@ def staff_for_user(user) -> Staff | None:
 
 
 def today_record(*, tenant, staff: Staff):
-    today = timezone.localdate()
+    today = timezone.localtime(timezone.now(), tenant_timezone(tenant)).date()
     return AttendanceRecord.objects.filter(
         tenant=tenant,
         attendee_type="staff",
@@ -62,13 +65,22 @@ def staff_attendance_status(*, tenant, user) -> dict[str, Any]:
 
     staff = staff_for_user(user)
     fence = get_geofence(tenant)
+    geofence = geofence_payload(fence)
+    is_admin = bool(
+        user_is_school_admin(user)
+        or normalize_role(getattr(user, "role", "")) == UserRole.SCHOOL_ADMIN
+    )
+    if not is_admin:
+        geofence = {key: value for key, value in geofence.items() if key not in {"vertices", "id", "updated_at"}}
     wa = webauthn_status(user)
+    availability = staff_signin_availability(tenant=tenant)
     payload = {
         "has_staff_profile": staff is not None,
         "staff_id": str(staff.id) if staff else None,
         "staff_name": staff.full_name if staff else None,
-        "date": timezone.localdate().isoformat(),
-        "geofence": geofence_payload(fence),
+        "date": timezone.localtime(timezone.now(), tenant_timezone(tenant)).date().isoformat(),
+        "geofence": geofence,
+        "availability": availability,
         "checked_in": False,
         "checked_out": False,
         "check_in": None,
@@ -92,10 +104,13 @@ def staff_attendance_status(*, tenant, user) -> dict[str, Any]:
             "check_out": rec.check_out.isoformat(timespec="minutes") if rec.check_out else None,
             "status": rec.status,
             "record_id": str(rec.id),
-            "check_in_lat": float(rec.check_in_lat) if rec.check_in_lat is not None else None,
-            "check_in_lng": float(rec.check_in_lng) if rec.check_in_lng is not None else None,
-            "check_in_accuracy_m": float(rec.check_in_accuracy_m) if rec.check_in_accuracy_m is not None else None,
         })
+        if is_admin:
+            payload.update({
+                "check_in_lat": float(rec.check_in_lat) if rec.check_in_lat is not None else None,
+                "check_in_lng": float(rec.check_in_lng) if rec.check_in_lng is not None else None,
+                "check_in_accuracy_m": float(rec.check_in_accuracy_m) if rec.check_in_accuracy_m is not None else None,
+            })
         if payload["checked_in"] and not payload["checked_out"]:
             payload["message"] = (
                 f"Already signed in today at {payload['check_in']}. "
@@ -122,6 +137,10 @@ def staff_check_in(
             code="no_staff_profile",
         )
 
+    availability = staff_signin_availability(tenant=tenant)
+    if not availability["available"]:
+        raise StaffAttendanceError(availability["reason"], code=availability["code"])
+
     evaluation = evaluate_location(tenant=tenant, lat=lat, lng=lng, accuracy_m=accuracy_m)
     if not evaluation.get("allowed"):
         raise StaffAttendanceError(
@@ -129,7 +148,7 @@ def staff_check_in(
             code=evaluation.get("code") or "location_denied",
         )
 
-    now = timezone.localtime()
+    now = timezone.localtime(timezone.now(), tenant_timezone(tenant))
     today = now.date()
     rec = today_record(tenant=tenant, staff=staff)
     # Idempotent across dual roles: already signed in → friendly success, not error
@@ -229,7 +248,7 @@ def staff_check_out(*, tenant, user, lat=None, lng=None, accuracy_m=None) -> dic
             code=evaluation.get("code") or "location_denied",
         )
 
-    now = timezone.localtime()
+    now = timezone.localtime(timezone.now(), tenant_timezone(tenant))
     rec.check_out = now.time().replace(microsecond=0)
     if lat is not None and lng is not None:
         rec.check_out_lat = Decimal(str(round(float(lat), 7)))

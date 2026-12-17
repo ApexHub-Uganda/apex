@@ -2,6 +2,7 @@ import { Link, Outlet } from 'react-router-dom';
 import { FiMoon, FiSun } from 'react-icons/fi';
 import Logo from '../components/Logo';
 import { useTheme } from '../hooks/useTheme';
+import { PrivacyFooterLinks } from '../components/PrivacyNotice';
 
 export function OnboardingLayout() {
   const { theme, toggleTheme } = useTheme();
@@ -34,6 +35,7 @@ export function OnboardingLayout() {
       <footer className="onboarding-footer py-4">
         <div className="container-xl text-center text-muted small">
           © {new Date().getFullYear()} Apex Hub · School management made simple
+          <div className="mt-2"><PrivacyFooterLinks /></div>
         </div>
       </footer>
     </div>

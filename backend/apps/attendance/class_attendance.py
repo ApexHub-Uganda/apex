@@ -18,6 +18,8 @@ from apps.academics.scoping import (
 from apps.attendance.models import AttendanceRecord
 from apps.examinations.reference import _option
 from apps.students.models import Student
+from apps.core.constants import UserRole, normalize_role
+from apps.tenants.role_permissions import user_is_school_admin
 
 
 class ClassAttendanceError(Exception):
@@ -59,6 +61,11 @@ def class_attendance_scope_meta(user) -> dict:
     tenant = getattr(user, "tenant", None)
     fence = get_geofence(tenant)
     geo = geofence_payload(fence)
+    if not (
+        user_is_school_admin(user)
+        or normalize_role(getattr(user, "role", "")) == UserRole.SCHOOL_ADMIN
+    ):
+        geo = {key: value for key, value in geo.items() if key not in {"vertices", "id", "updated_at"}}
     return {
         "is_teacher_scoped": not user_has_school_wide_academic_access(user),
         "is_class_teacher": bool(ctx and ctx.is_class_teacher),

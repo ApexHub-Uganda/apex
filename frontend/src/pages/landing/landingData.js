@@ -253,5 +253,5 @@ export const FOOTER_LINKS = {
   product: ['Features', 'Pricing', 'Integrations', 'Roadmap', 'API'],
   company: ['About', 'Careers', 'Press', 'Partners', 'Contact'],
   resources: ['Blog', 'Documentation', 'Help Center', 'Community', 'Status'],
-  legal: ['Privacy', 'Terms', 'Security', 'Cookies', 'GDPR'],
+  legal: ['Privacy', 'Terms', 'Security', 'Cookies', 'Data rights'],
 };

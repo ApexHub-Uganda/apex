@@ -1,5 +1,6 @@
 import api from './api';
 import { SUPPORTED_CURRENCIES } from '../utils/currency';
+import { readFunctionalPreference, writeFunctionalPreference } from '../utils/consentStorage';
 
 const CACHE_KEY = 'apex_currency_rates_ugx_v1';
 const LOCAL_CACHE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
@@ -14,7 +15,7 @@ const isUsableRatePayload = (payload, base) => (
 
 const readLocalRates = (base) => {
   try {
-    const stored = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    const stored = JSON.parse(readFunctionalPreference(CACHE_KEY) || 'null');
     if (
       stored?.savedAt
       && Date.now() - stored.savedAt <= LOCAL_CACHE_MAX_AGE
@@ -40,7 +41,7 @@ export const currencyService = {
         throw new Error('The currency service returned incomplete rates.');
       }
       try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ payload: data, savedAt: Date.now() }));
+        writeFunctionalPreference(CACHE_KEY, JSON.stringify({ payload: data, savedAt: Date.now() }));
       } catch {
         // The live response remains usable when browser storage is unavailable.
       }

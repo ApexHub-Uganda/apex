@@ -9,12 +9,21 @@ import { useLandingMarketing } from '../../context/LandingMarketingContext';
 import { landingService } from '../../services/landingService';
 import { useCurrencyRates } from '../../hooks/useCurrencyRates';
 import { convertCurrency, DEFAULT_CURRENCY, formatCurrency, SUPPORTED_CURRENCIES } from '../../utils/currency';
+import { privacyPageUrl } from '../../utils/privacyLinks';
+import { readFunctionalPreference, writeFunctionalPreference } from '../../utils/consentStorage';
 import {
   TRUSTED_LOGOS, WHY_BENEFITS, WORKFLOW_STEPS,
   TESTIMONIALS, CASE_STUDIES, CASE_STUDY_TEMPLATES, SECURITY_ITEMS, MOBILE_APPS, FAQ_ITEMS,
   RESOURCES, INTEGRATIONS, ROADMAP_ITEMS, THEME_PRESETS,
   AWARDS, UPDATES, ONBOARDING_STEPS, FOOTER_LINKS, BRAND,
 } from '../../pages/landing/landingData';
+
+const LEGAL_FOOTER_URLS = {
+  Privacy: privacyPageUrl(),
+  Security: privacyPageUrl('retention-security.html'),
+  Cookies: privacyPageUrl('cookies-policy.html'),
+  'Data rights': privacyPageUrl('data-subject-rights.html'),
+};
 
 function useCounter(end, duration = 2000, decimals = 0, start = false) {
   const [value, setValue] = useState(0);
@@ -117,9 +126,8 @@ export function LandingTrustedBy() {
   const { data, isLoading } = useQuery({
     queryKey: ['landing', 'trusted-schools'],
     queryFn: () => landingService.getTrustedSchools(8),
-    staleTime: 0,
-    gcTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
     retry: 1,
   });
 
@@ -391,7 +399,7 @@ export function LandingPricing() {
   const [yearly, setYearly] = useState(false);
   const [displayCurrency, setDisplayCurrency] = useState(() => {
     try {
-      const saved = window.localStorage.getItem('apex_landing_currency');
+      const saved = readFunctionalPreference('apex_landing_currency');
       return SUPPORTED_CURRENCIES.some(({ code }) => code === saved) ? saved : DEFAULT_CURRENCY;
     } catch {
       return DEFAULT_CURRENCY;
@@ -428,7 +436,7 @@ export function LandingPricing() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem('apex_landing_currency', displayCurrency);
+      writeFunctionalPreference('apex_landing_currency', displayCurrency);
     } catch {
       // The selection remains active for this visit when browser storage is unavailable.
     }
@@ -593,8 +601,6 @@ export function LandingTestimonials() {
   );
 }
 
-const CASE_STUDY_COUNT = CASE_STUDY_TEMPLATES.length;
-
 function buildCaseStudies(schools = []) {
   const fallbackNames = CASE_STUDIES.map((item) => item.school);
   return CASE_STUDY_TEMPLATES.map((template, index) => {
@@ -609,11 +615,10 @@ function buildCaseStudies(schools = []) {
 
 export function LandingCaseStudies() {
   const { data, isLoading } = useQuery({
-    queryKey: ['landing', 'case-study-schools'],
-    queryFn: () => landingService.getTrustedSchools(CASE_STUDY_COUNT),
-    staleTime: 0,
-    gcTime: 0,
-    refetchOnMount: 'always',
+    queryKey: ['landing', 'trusted-schools'],
+    queryFn: () => landingService.getTrustedSchools(8),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
     retry: 1,
   });
 
@@ -952,7 +957,7 @@ export function LandingFooter() {
         <div className="row g-4">
           <div className="col-lg-4">
             <div className="lp-logo mb-3">
-              <span className="lp-logo-mark">A</span>
+              <img className="lp-logo-mark" src="/assets/branding/apexhub_logo.svg" alt="" />
               <span><span className="lp-logo-text text-white">{BRAND.name}</span><span className="lp-logo-tag">{BRAND.tagline}</span></span>
             </div>
             <p className="small">The complete cloud ERP for educational institutions across Africa and beyond.</p>
@@ -968,7 +973,13 @@ export function LandingFooter() {
             <div key={group} className="col-6 col-lg-2">
               <h6>{group}</h6>
               <ul className="list-unstyled d-flex flex-column gap-2">
-                {links.map((l) => <li key={l}><a href={`#${l.toLowerCase()}`}>{l}</a></li>)}
+                {links.map((label) => (
+                  <li key={label}>
+                    {group === 'legal' && label === 'Terms'
+                      ? <Link to="/terms">{label}</Link>
+                      : <a href={group === 'legal' ? LEGAL_FOOTER_URLS[label] : `#${label.toLowerCase().replaceAll(' ', '-')}`}>{label}</a>}
+                  </li>
+                ))}
               </ul>
             </div>
           ))}
@@ -976,7 +987,7 @@ export function LandingFooter() {
         <div className="lp-footer-bottom">
           <span>&copy; 2026 {BRAND.name}. All rights reserved.</span>
           <nav className="lp-footer-bottom-links" aria-label="Footer legal and social">
-            <a href="#privacy">Privacy</a>
+            <a href={privacyPageUrl()}>Privacy</a>
             <Link to="/terms">Terms</Link>
             <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" aria-label="Twitter">Twitter</a>
             <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">LinkedIn</a>

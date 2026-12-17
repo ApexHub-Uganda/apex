@@ -6,6 +6,7 @@ import { FiUser, FiMail, FiLock, FiBriefcase } from 'react-icons/fi';
 import { registrationService } from '../../services/registrationService';
 import { extractApiError, notify } from '../../utils/notify';
 import { emailValidationRules } from '../../utils/emailValidation';
+import { PrivacyNotice } from '../../components/PrivacyNotice';
 
 export function Register() {
   const navigate = useNavigate();
@@ -101,7 +102,8 @@ export function Register() {
           {errors.confirm_password && <div className="text-danger small">{errors.confirm_password.message}</div>}
         </div>
 
-        <button type="submit" className="btn btn-primary w-100 py-2" disabled={loading}>
+        <PrivacyNotice className="mt-3 mb-0" />
+        <button type="submit" className="btn btn-primary w-100 py-2 mt-3" disabled={loading}>
           {loading ? 'Creating account...' : 'Create Account'}
         </button>
       </form>

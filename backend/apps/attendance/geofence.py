@@ -187,6 +187,7 @@ def evaluate_location(
     """
     fence = get_geofence(tenant)
     payload = geofence_payload(fence)
+    public_payload = {key: value for key, value in payload.items() if key not in {"vertices", "id", "updated_at"}}
 
     if not payload["is_enabled"]:
         # No enforcement when not configured/enabled
@@ -195,7 +196,7 @@ def evaluate_location(
             "enforced": False,
             "reason": "School boundary is not enabled; location not required.",
             "code": "not_enforced",
-            "geofence": payload,
+            "geofence": public_payload,
         }
 
     if lat is None or lng is None:
@@ -204,7 +205,7 @@ def evaluate_location(
             "enforced": True,
             "reason": "Location is required. Enable GPS and try again.",
             "code": "location_required",
-            "geofence": payload,
+            "geofence": public_payload,
         }
 
     try:
@@ -216,7 +217,7 @@ def evaluate_location(
             "enforced": True,
             "reason": "Invalid GPS coordinates.",
             "code": "invalid_coords",
-            "geofence": payload,
+            "geofence": public_payload,
         }
 
     acc = None
@@ -258,7 +259,7 @@ def evaluate_location(
                 "code": "poor_accuracy",
                 "accuracy_m": acc,
                 "max_accuracy_m": threshold,
-                "geofence": payload,
+                "geofence": public_payload,
             }
 
     # Uncertainty-aware buffer: phone GPS error circles often extend tens–hundreds of metres.
@@ -294,7 +295,7 @@ def evaluate_location(
             "max_accuracy_m": threshold,
             "buffer_meters": buffer_m,
             "effective_buffer_m": round(effective_buffer, 1),
-            "geofence": payload,
+            "geofence": public_payload,
             "lat": lat_f,
             "lng": lng_f,
         }
@@ -315,7 +316,7 @@ def evaluate_location(
         "max_accuracy_m": threshold,
         "buffer_meters": buffer_m,
         "effective_buffer_m": round(effective_buffer, 1),
-        "geofence": payload,
+        "geofence": public_payload,
         "lat": lat_f,
         "lng": lng_f,
     }

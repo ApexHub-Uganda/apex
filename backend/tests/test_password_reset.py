@@ -15,7 +15,9 @@ from apps.accounts.password_reset import (
     OTP_LENGTH,
     PasswordResetError,
     confirm_password_reset,
+    complete_password_reset,
     send_password_reset_otp,
+    verify_password_reset_otp,
     _hash_otp,
 )
 from apps.platform.services.integrations import IntegrationResult
@@ -185,6 +187,24 @@ class TestPasswordResetOtp:
         )
         super_admin.refresh_from_db()
         assert super_admin.check_password("ServicePass@2026")
+
+    def test_split_reset_requires_verified_single_use_grant(self, super_admin):
+        otp = "864209"
+        super_admin.password_reset_token = _hash_otp(user_id=str(super_admin.id), otp=otp)
+        super_admin.password_reset_expires = timezone.now() + timezone.timedelta(minutes=10)
+        super_admin.save(update_fields=["password_reset_token", "password_reset_expires", "updated_at"])
+
+        grant = verify_password_reset_otp(email=super_admin.email, otp=otp)
+        super_admin.refresh_from_db()
+        assert not super_admin.check_password("SplitReset@2026")
+        assert grant["reset_token"]
+
+        complete_password_reset(reset_token=grant["reset_token"], new_password="SplitReset@2026")
+        super_admin.refresh_from_db()
+        assert super_admin.check_password("SplitReset@2026")
+        assert not super_admin.password_reset_token
+        with pytest.raises(PasswordResetError):
+            complete_password_reset(reset_token=grant["reset_token"], new_password="AnotherSplit@2026")
 
     def test_confirm_unknown_email_raises(self):
         with pytest.raises(PasswordResetError) as exc:

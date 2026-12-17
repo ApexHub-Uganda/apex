@@ -23,6 +23,7 @@ import {
 import { useLiveGeolocation } from '../../hooks/useLiveGeolocation';
 import { extractApiError, notify } from '../../utils/notify';
 import { ApexLoader } from '../../components/ApexLoader';
+import { useAuth } from '../../hooks/useAuth';
 
 /**
  * Staff GPS check-in with:
@@ -31,6 +32,8 @@ import { ApexLoader } from '../../components/ApexLoader';
  *  3) Shared attendance across dual portal roles
  */
 export function StaffAttendance() {
+  const { isSchoolAdmin, isSuperAdmin } = useAuth();
+  const canViewLiveMap = Boolean(isSchoolAdmin || isSuperAdmin);
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [refiningMsg, setRefiningMsg] = useState('');
@@ -49,7 +52,7 @@ export function StaffAttendance() {
     staleTime: 30_000,
   });
 
-  const live = useLiveGeolocation({ enabled: true });
+  const live = useLiveGeolocation({ enabled: canViewLiveMap });
   const liveFix = live.fix;
   const bestFix = live.best;
 
@@ -222,7 +225,7 @@ export function StaffAttendance() {
     );
   }
 
-  const canCheckIn = data?.has_staff_profile && !data?.checked_in;
+  const canCheckIn = data?.has_staff_profile && !data?.checked_in && data?.availability?.available !== false;
   const canCheckOut = data?.has_staff_profile && data?.checked_in && !data?.checked_out;
   const alreadyIn = Boolean(data?.checked_in && !data?.checked_out);
 
@@ -236,13 +239,19 @@ export function StaffAttendance() {
 
       <PageHeader
         title="Staff attendance"
-        subtitle="Location on campus, then fingerprint verification. One sign-in covers all your dual roles for the day."
+        subtitle="Secure staff attendance with location and fingerprint verification. One sign-in covers all your dual roles for the day."
         actions={(
           <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => refetch()}>
             <FiRefreshCw className="me-1" /> Refresh
           </button>
         )}
       />
+
+      {data?.availability?.available === false && (
+        <div className="alert alert-warning" role="status">
+          <strong>Staff sign-in is unavailable.</strong> {data.availability.reason}
+        </div>
+      )}
 
       {!data?.has_staff_profile && (
         <div className="alert alert-warning">
@@ -338,8 +347,8 @@ export function StaffAttendance() {
               </button>
             </div>
 
-            {/* Live GPS */}
-            <div className="border rounded p-3 mb-3 bg-light-subtle">
+            {/* Continuous location preview is restricted to school administrators. */}
+            {canViewLiveMap && <div className="border rounded p-3 mb-3 bg-light-subtle">
               <div className="d-flex justify-content-between align-items-center mb-2">
                 <span className="small fw-semibold">Live GPS</span>
                 <span className={`badge text-bg-${quality.tone}-subtle border text-${quality.tone}`}>
@@ -364,7 +373,7 @@ export function StaffAttendance() {
                 <p className="small text-muted mb-0">Waiting for GPS…</p>
               )}
               {refiningMsg && <p className="small text-primary mb-0 mt-2">{refiningMsg}</p>}
-            </div>
+            </div>}
 
             <div className="d-grid gap-2">
               <button
@@ -406,7 +415,7 @@ export function StaffAttendance() {
           </div>
         </div>
 
-        <div className="col-lg-7">
+        {canViewLiveMap && <div className="col-lg-7">
           <div className="apex-card p-3 p-md-4">
             <h6 className="fw-semibold mb-2">Campus map</h6>
             {vertices.length >= 3 || liveFix ? (
@@ -434,7 +443,7 @@ export function StaffAttendance() {
               </div>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FiSearch, FiZap } from 'react-icons/fi';
 import { searchService } from '../services/searchService';
 import { resolveFeatureIcon } from '../utils/featureIcons';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 
 const TYPE_LABELS = {
   module: 'Module',
@@ -35,7 +36,7 @@ export function GlobalSearch({
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query.trim());
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [isCompact, setIsCompact] = useState(
@@ -51,14 +52,9 @@ export function GlobalSearch({
   const resolvedPlaceholder = placeholder
     || (isCompact ? compactPlaceholder : fullPlaceholder);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 250);
-    return () => window.clearTimeout(timer);
-  }, [query]);
-
   const { data, isFetching } = useQuery({
     queryKey: ['portal-search', debouncedQuery],
-    queryFn: () => searchService.search(debouncedQuery),
+    queryFn: ({ signal }) => searchService.search(debouncedQuery, { signal }),
     enabled: debouncedQuery.length >= 2 && !disabled,
     staleTime: 30000,
     retry: 1,

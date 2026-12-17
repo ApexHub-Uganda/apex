@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
-import { FiMail, FiLock, FiEye, FiEyeOff, FiSun, FiMoon } from 'react-icons/fi';
+import { FiMail, FiLock, FiEye, FiEyeOff } from 'react-icons/fi';
 import { useAuth } from '../../hooks/useAuth';
 import { isSchoolPortalRole } from '../../config/schoolRoles';
-import { useTheme } from '../../hooks/useTheme';
 import { getLoginErrorMessage } from '../../utils/authErrors';
 import { notify } from '../../utils/notify';
 import { emailFormatRules } from '../../utils/emailValidation';
@@ -14,7 +13,6 @@ import GoogleIdentityButton from '../../components/auth/GoogleIdentityButton';
 
 export function Login() {
   const { login, loginWithGoogle } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
@@ -37,7 +35,7 @@ export function Login() {
       navigate('/school-admin', { replace: true });
       return;
     }
-    notify.success(`Welcome back, ${result.user.first_name || 'there'}!`);
+    notify.success(`Your workspace, ${result.user.first_name || 'there'}!`);
     const from = location.state?.from?.pathname;
     if (result.user.role === 'super_admin') {
       navigate(from || '/super-admin', { replace: true });
@@ -72,14 +70,9 @@ export function Login() {
       animate={{ opacity: 1, scale: 1 }}
       transition={{ delay: 0.1 }}
     >
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <div>
-          <h2 className="fw-bold mb-1">Welcome back</h2>
-          <p className="text-muted mb-0 small">Sign in to your Apex Hub account</p>
-        </div>
-        <button className="btn btn-sm btn-outline-secondary border-0" onClick={toggleTheme}>
-          {theme === 'light' ? <FiMoon /> : <FiSun />}
-        </button>
+      <div className="mb-4">
+        <h2 className="fw-bold mb-1">Jump back in</h2>
+        {/* <p className="text-muted mb-0 small">Sign in to your Apex Hub account</p> */}
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)}>

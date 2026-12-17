@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import Logo from '../components/Logo';
 import { useTheme } from '../hooks/useTheme';
 import { FiSun, FiMoon } from 'react-icons/fi';
+import { PrivacyFooterLinks } from '../components/PrivacyNotice';
 
 export function AuthLayout() {
   const { theme, toggleTheme } = useTheme();
@@ -39,6 +40,7 @@ export function AuthLayout() {
         </div>
         <Outlet />
       </motion.div>
+      <PrivacyFooterLinks className="position-absolute bottom-0 start-50 translate-middle-x text-center pb-3" />
     </div>
   );
 }

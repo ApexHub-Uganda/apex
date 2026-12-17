@@ -1,9 +1,9 @@
-import { useState, useMemo } from 'react';
+import { lazy, useState, useMemo } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Sidebar from '../components/Sidebar';
 import Navbar from '../components/Navbar';
-import PendingApproval from '../pages/shared/PendingApproval';
+const PendingApproval = lazy(() => import('../pages/shared/PendingApproval'));
 import ForcePasswordChange from '../pages/auth/ForcePasswordChange';
 import SchoolSuspended from '../pages/shared/SchoolSuspended';
 import SchoolContextBanner from '../components/SchoolContextBanner';
@@ -13,6 +13,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useTenant } from '../hooks/useTenant';
 import { PageLoader } from '../components/ApexLoader';
 import ErrorBoundary from '../components/ErrorBoundary';
+import { PrivacyFooterLinks } from '../components/PrivacyNotice';
 
 export function SchoolAdminLayout() {
   const location = useLocation();
@@ -116,6 +117,7 @@ export function SchoolAdminLayout() {
             </motion.div>
           </AnimatePresence>
         </main>
+        <div className="px-3 px-lg-4 py-2 text-end"><PrivacyFooterLinks /></div>
       </div>
     </div>
   );

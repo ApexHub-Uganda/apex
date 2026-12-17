@@ -100,6 +100,22 @@ export const authService = {
     return data;
   },
 
+  async verifyPasswordResetOtp({ email, otp }) {
+    const { data } = await api.post('/auth/password-reset/verify/', {
+      email: email.trim(),
+      otp: otp.trim(),
+    });
+    return data?.data ?? data;
+  },
+
+  async completePasswordReset({ resetToken, newPassword }) {
+    const { data } = await api.post('/auth/password-reset/complete/', {
+      reset_token: resetToken,
+      new_password: newPassword,
+    });
+    return data;
+  },
+
   async getProfile() {
     const { data } = await api.get('/auth/me/');
     return data?.data ?? data;
@@ -173,7 +189,7 @@ const unwrap = (r) => {
 
 export const dualRolesService = {
   options: () => api.get('/auth/dual-roles/options/').then((r) => unwrap(r)),
-  candidates: (params = {}) => api.get('/auth/dual-roles/candidates/', { params }).then((r) => unwrap(r)),
+  candidates: (params = {}, { signal } = {}) => api.get('/auth/dual-roles/candidates/', { params, signal }).then((r) => unwrap(r)),
   grant: (payload) => api.post('/auth/dual-roles/grant/', payload).then((r) => {
     const body = r?.data ?? r;
     return { ...(body?.data ?? body), message: body?.message };

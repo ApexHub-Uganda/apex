@@ -27,7 +27,9 @@ from apps.accounts.views import (
     MeView,
     NotificationFeedView,
     PasswordResetConfirmView,
+    PasswordResetCompleteView,
     PasswordResetRequestView,
+    PasswordResetVerifyView,
     UserDeviceViewSet,
     UserViewSet,
 )
@@ -74,6 +76,8 @@ urlpatterns = [
     path("notifications/feed/", NotificationFeedView.as_view(), name="notification-feed"),
     path("change-password/", ChangePasswordView.as_view(), name="change-password"),
     path("password-reset/", PasswordResetRequestView.as_view(), name="password-reset"),
+    path("password-reset/verify/", PasswordResetVerifyView.as_view(), name="password-reset-verify"),
+    path("password-reset/complete/", PasswordResetCompleteView.as_view(), name="password-reset-complete"),
     path("password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
     path("", include(router.urls)),
 ]

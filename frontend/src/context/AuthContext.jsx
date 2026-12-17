@@ -13,6 +13,7 @@ export function AuthProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   const clearSession = useCallback(() => {
+    queryClient.clear();
     setUser(null);
     setIsAuthenticated(false);
     localStorage.removeItem('apex_user_email');
@@ -55,8 +56,26 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('apex:auth-expired', handleAuthExpired);
   }, [clearSession]);
 
+  useEffect(() => {
+    const handleAccountChange = (event) => {
+      if (event.key && event.key !== 'apex_access_token') return;
+      queryClient.clear();
+      if (getStoredTokens().access) {
+        setLoading(true);
+        loadUser();
+      } else {
+        setUser(null);
+        setIsAuthenticated(false);
+        setLoading(false);
+      }
+    };
+    window.addEventListener('storage', handleAccountChange);
+    return () => window.removeEventListener('storage', handleAccountChange);
+  }, [loadUser, queryClient]);
+
   const login = async (credentials) => {
     const data = await authService.login(credentials);
+    queryClient.clear();
     setUser(data.user);
     setIsAuthenticated(true);
     localStorage.setItem('apex_user_email', data.user.email);
@@ -67,6 +86,7 @@ export function AuthProvider({ children }) {
 
   const loginWithGoogle = async (credential, remember = true) => {
     const data = await authService.loginWithGoogle(credential, remember);
+    queryClient.clear();
     setUser(data.user);
     setIsAuthenticated(true);
     localStorage.setItem('apex_user_email', data.user.email);
@@ -87,6 +107,7 @@ export function AuthProvider({ children }) {
   /** Switch dual-role active portal (reloads tokens + tenant context). */
   const switchRole = async (role) => {
     const payload = await authService.switchRole(role);
+    queryClient.clear();
     if (payload?.user) {
       setUser(payload.user);
       setIsAuthenticated(true);
@@ -135,16 +156,11 @@ export function AuthProvider({ children }) {
         effectiveRole,
         availableRoles,
         canSwitchRole,
-        isSuperAdmin: user?.role === 'super_admin' || effectiveRole === 'super_admin',
-        // Active role drives admin chrome (after dual-role switch)
-        isSchoolAdmin: Boolean(
-          user?.is_school_admin
-          || isSchoolAdminRole(user?.role)
-          || isSchoolAdminRole(effectiveRole),
-        ),
-        isSchoolPortalUser: user?.role === 'super_admin' || isSchoolPortalRole(user?.role)
-          || isSchoolPortalRole(effectiveRole)
-          || user?.is_school_portal_user,
+        isSuperAdmin: effectiveRole === 'super_admin',
+        // Authorization shortcuts must follow the active role only. Profile
+        // flags may describe a previous role until the next profile refresh.
+        isSchoolAdmin: effectiveRole === 'super_admin' || isSchoolAdminRole(effectiveRole),
+        isSchoolPortalUser: effectiveRole === 'super_admin' || isSchoolPortalRole(effectiveRole),
       }}
     >
       {children}

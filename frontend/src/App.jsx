@@ -6,103 +6,106 @@ import { AuthProvider } from './context/AuthContext';
 import { TenantProvider } from './context/TenantContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
-import AuthLayout from './layouts/AuthLayout';
-import OnboardingLayout from './layouts/OnboardingLayout';
-import SuperAdminLayout from './layouts/SuperAdminLayout';
-import SchoolAdminLayout from './layouts/SchoolAdminLayout';
+const AuthLayout = lazy(() => import('./layouts/AuthLayout'));
+const OnboardingLayout = lazy(() => import('./layouts/OnboardingLayout'));
+const SuperAdminLayout = lazy(() => import('./layouts/SuperAdminLayout'));
+const SchoolAdminLayout = lazy(() => import('./layouts/SchoolAdminLayout'));
 
-import Login from './pages/auth/Login';
-import Register from './pages/auth/Register';
-import RegistrationWelcome from './pages/auth/RegistrationWelcome';
-import ForgotPassword from './pages/auth/ForgotPassword';
-import ResetPassword from './pages/auth/ResetPassword';
+const Login = lazy(() => import('./pages/auth/Login'));
+const Register = lazy(() => import('./pages/auth/Register'));
+const RegistrationWelcome = lazy(() => import('./pages/auth/RegistrationWelcome'));
+const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
+const NewPassword = lazy(() => import('./pages/auth/NewPassword'));
 
-import SuperAdminDashboard from './pages/super-admin/Dashboard';
-import Schools from './pages/super-admin/Schools';
-import SchoolDetail from './pages/super-admin/SchoolDetail';
-import PlansAndSubscriptions from './pages/super-admin/PlansAndSubscriptions';
-import BillingOperations from './pages/super-admin/BillingOperations';
-import Analytics from './pages/super-admin/Analytics';
-import AuditLogs from './pages/super-admin/AuditLogs';
-import Broadcast from './pages/super-admin/Broadcast';
-import SuperAdminSettings from './pages/super-admin/Settings';
-import PlanEditor from './pages/super-admin/PlanEditor';
-import NotificationsTodos from './pages/super-admin/NotificationsTodos';
-import Advertise from './pages/super-admin/Advertise';
+const SuperAdminDashboard = lazy(() => import('./pages/super-admin/Dashboard'));
+const Schools = lazy(() => import('./pages/super-admin/Schools'));
+const SchoolDetail = lazy(() => import('./pages/super-admin/SchoolDetail'));
+const PlansAndSubscriptions = lazy(() => import('./pages/super-admin/PlansAndSubscriptions'));
+const BillingOperations = lazy(() => import('./pages/super-admin/BillingOperations'));
+const Analytics = lazy(() => import('./pages/super-admin/Analytics'));
+const AuditLogs = lazy(() => import('./pages/super-admin/AuditLogs'));
+const Broadcast = lazy(() => import('./pages/super-admin/Broadcast'));
+const SuperAdminSettings = lazy(() => import('./pages/super-admin/Settings'));
+const PlanEditor = lazy(() => import('./pages/super-admin/PlanEditor'));
+const NotificationsTodos = lazy(() => import('./pages/super-admin/NotificationsTodos'));
+const Advertise = lazy(() => import('./pages/super-admin/Advertise'));
 
-import SchoolAdminDashboard from './pages/school-admin/Dashboard';
-import PlanUpgrade from './pages/school-admin/PlanUpgrade';
-import Students from './pages/school-admin/Students';
-import StudentWorkspace from './pages/school-admin/StudentWorkspace';
-import Parents from './pages/school-admin/Parents';
-import ParentWorkspace from './pages/school-admin/ParentWorkspace';
-import Terms from './pages/school-admin/Terms';
-import SubjectAssignments from './pages/school-admin/SubjectAssignments';
-import Assignments from './pages/school-admin/Assignments';
-import Grading from './pages/school-admin/Grading';
-import GradeCalculation from './pages/school-admin/GradeCalculation';
-import Staff from './pages/school-admin/Staff';
-import Classes from './pages/school-admin/Classes';
-import ClassDetail from './pages/school-admin/ClassDetail';
-import Attendance from './pages/school-admin/Attendance';
-import MarksEntry from './pages/school-admin/MarksEntry';
-import MarksApproval from './pages/school-admin/MarksApproval';
-import ExaminationResults from './pages/school-admin/ExaminationResults';
-import Assessments from './pages/school-admin/Assessments';
-import LessonAttendance from './pages/school-admin/LessonAttendance';
-import AttendanceSessions from './pages/school-admin/AttendanceSessions';
-import TeacherWorkspace from './pages/school-admin/TeacherWorkspace';
-import HoDWorkspace from './pages/school-admin/HoDWorkspace';
-import DoSWorkspace from './pages/school-admin/DoSWorkspace';
-import ClassTeacherWorkspace from './pages/school-admin/ClassTeacherWorkspace';
-import Finance from './pages/school-admin/Finance';
-import BursarWorkspace from './pages/school-admin/BursarWorkspace';
-import AssistantBursarWorkspace from './pages/school-admin/AssistantBursarWorkspace';
-import FinanceApproval from './pages/school-admin/FinanceApproval';
-import FinanceAnalytics from './pages/school-admin/FinanceAnalytics';
-import FinanceReports from './pages/school-admin/FinanceReports';
-import ParentFeeStatements from './pages/school-admin/ParentFeeStatements';
-import FinanceBilling from './pages/school-admin/FinanceBilling';
-import AcademicReportCards from './pages/school-admin/AcademicReportCards';
-import DoSOps from './pages/school-admin/DoSOps';
-import Library from './pages/school-admin/Library';
-import Hostel from './pages/school-admin/Hostel';
-import Transport from './pages/school-admin/Transport';
-import Inventory from './pages/school-admin/Inventory';
-import HR from './pages/school-admin/HR';
-import HRStaffs from './pages/school-admin/HRStaffs';
-import StaffWorkspace from './pages/school-admin/StaffWorkspace';
-import Payroll from './pages/school-admin/Payroll';
-import Reports from './pages/school-admin/Reports';
-import Communication from './pages/school-admin/Communication';
-import SchoolAdminSettings from './pages/school-admin/Settings';
-import PermissionSettings from './pages/school-admin/PermissionSettings';
-import DualRolesSettings from './pages/school-admin/DualRolesSettings';
-import SchoolBoundarySettings from './pages/school-admin/SchoolBoundarySettings';
-import StaffAttendance from './pages/school-admin/StaffAttendance';
-import SchoolPlansAndSubscriptions from './pages/school-admin/PlansAndSubscriptions';
-import UserAccounts from './pages/school-admin/UserAccounts';
-import Campuses from './pages/school-admin/Campuses';
-import TimetableWizard from './pages/school-admin/TimetableWizard';
-import ResultsAccessPolicyPage from './pages/school-admin/ResultsAccessPolicy';
-import ParentAcademics from './pages/school-admin/ParentAcademics';
+const SchoolAdminDashboard = lazy(() => import('./pages/school-admin/Dashboard'));
+const PlanUpgrade = lazy(() => import('./pages/school-admin/PlanUpgrade'));
+const Students = lazy(() => import('./pages/school-admin/Students'));
+const StudentWorkspace = lazy(() => import('./pages/school-admin/StudentWorkspace'));
+const Parents = lazy(() => import('./pages/school-admin/Parents'));
+const ParentWorkspace = lazy(() => import('./pages/school-admin/ParentWorkspace'));
+const Terms = lazy(() => import('./pages/school-admin/Terms'));
+const SubjectAssignments = lazy(() => import('./pages/school-admin/SubjectAssignments'));
+const Assignments = lazy(() => import('./pages/school-admin/Assignments'));
+const Grading = lazy(() => import('./pages/school-admin/Grading'));
+const GradeCalculation = lazy(() => import('./pages/school-admin/GradeCalculation'));
+const Staff = lazy(() => import('./pages/school-admin/Staff'));
+const Classes = lazy(() => import('./pages/school-admin/Classes'));
+const ClassDetail = lazy(() => import('./pages/school-admin/ClassDetail'));
+const Attendance = lazy(() => import('./pages/school-admin/Attendance'));
+const MarksEntry = lazy(() => import('./pages/school-admin/MarksEntry'));
+const MarksApproval = lazy(() => import('./pages/school-admin/MarksApproval'));
+const ExaminationResults = lazy(() => import('./pages/school-admin/ExaminationResults'));
+const Assessments = lazy(() => import('./pages/school-admin/Assessments'));
+const LessonAttendance = lazy(() => import('./pages/school-admin/LessonAttendance'));
+const AttendanceSessions = lazy(() => import('./pages/school-admin/AttendanceSessions'));
+const TeacherWorkspace = lazy(() => import('./pages/school-admin/TeacherWorkspace'));
+const HoDWorkspace = lazy(() => import('./pages/school-admin/HoDWorkspace'));
+const DoSWorkspace = lazy(() => import('./pages/school-admin/DoSWorkspace'));
+const ClassTeacherWorkspace = lazy(() => import('./pages/school-admin/ClassTeacherWorkspace'));
+const Finance = lazy(() => import('./pages/school-admin/Finance'));
+const BursarWorkspace = lazy(() => import('./pages/school-admin/BursarWorkspace'));
+const AssistantBursarWorkspace = lazy(() => import('./pages/school-admin/AssistantBursarWorkspace'));
+const FinanceApproval = lazy(() => import('./pages/school-admin/FinanceApproval'));
+const FinanceAnalytics = lazy(() => import('./pages/school-admin/FinanceAnalytics'));
+const FinanceReports = lazy(() => import('./pages/school-admin/FinanceReports'));
+const ParentFeeStatements = lazy(() => import('./pages/school-admin/ParentFeeStatements'));
+const FinanceBilling = lazy(() => import('./pages/school-admin/FinanceBilling'));
+const AcademicReportCards = lazy(() => import('./pages/school-admin/AcademicReportCards'));
+const DoSOps = lazy(() => import('./pages/school-admin/DoSOps'));
+const Library = lazy(() => import('./pages/school-admin/Library'));
+const Hostel = lazy(() => import('./pages/school-admin/Hostel'));
+const Transport = lazy(() => import('./pages/school-admin/Transport'));
+const Inventory = lazy(() => import('./pages/school-admin/Inventory'));
+const HR = lazy(() => import('./pages/school-admin/HR'));
+const HRStaffs = lazy(() => import('./pages/school-admin/HRStaffs'));
+const StaffWorkspace = lazy(() => import('./pages/school-admin/StaffWorkspace'));
+const Payroll = lazy(() => import('./pages/school-admin/Payroll'));
+const Reports = lazy(() => import('./pages/school-admin/Reports'));
+const Communication = lazy(() => import('./pages/school-admin/Communication'));
+const SchoolAdminSettings = lazy(() => import('./pages/school-admin/Settings'));
+const PermissionSettings = lazy(() => import('./pages/school-admin/PermissionSettings'));
+const DualRolesSettings = lazy(() => import('./pages/school-admin/DualRolesSettings'));
+const SchoolBoundarySettings = lazy(() => import('./pages/school-admin/SchoolBoundarySettings'));
+const StaffSignInSettings = lazy(() => import('./pages/school-admin/StaffSignInSettings'));
+const StaffAttendance = lazy(() => import('./pages/school-admin/StaffAttendance'));
+const SchoolPlansAndSubscriptions = lazy(() => import('./pages/school-admin/PlansAndSubscriptions'));
+const UserAccounts = lazy(() => import('./pages/school-admin/UserAccounts'));
+const Campuses = lazy(() => import('./pages/school-admin/Campuses'));
+const TimetableWizard = lazy(() => import('./pages/school-admin/TimetableWizard'));
+const ResultsAccessPolicyPage = lazy(() => import('./pages/school-admin/ResultsAccessPolicy'));
+const ParentAcademics = lazy(() => import('./pages/school-admin/ParentAcademics'));
 import { SCHOOL_PORTAL_ROLES } from './config/schoolRoles';
 
-import Profile from './pages/shared/Profile';
-import Notifications from './pages/shared/Notifications';
-import PendingApproval from './pages/shared/PendingApproval';
-import Maintenance from './pages/shared/Maintenance';
+const Profile = lazy(() => import('./pages/shared/Profile'));
+const Notifications = lazy(() => import('./pages/shared/Notifications'));
+const PendingApproval = lazy(() => import('./pages/shared/PendingApproval'));
+const Maintenance = lazy(() => import('./pages/shared/Maintenance'));
 import { MaintenanceProvider } from './context/MaintenanceContext';
 import FeatureGate from './components/FeatureGate';
 import AppToaster from './components/AppToaster';
+import CookieConsent from './components/CookieConsent';
 import { SCHOOL_ROUTE_FEATURES } from './config/featureRoutes';
 import { renderModuleHubRoutes, renderChildSubRoutes } from './config/schoolAdminRoutes';
 import { ApexLoader } from './components/ApexLoader';
 const HomeEntry = lazy(() => import('./pages/landing/HomeEntry'));
 const TermsPage = lazy(() => import('./pages/landing/TermsPage'));
 const AdmissionPortal = lazy(() => import('./pages/applicant/AdmissionPortal'));
-import AdmissionManagement from './pages/school-admin/AdmissionManagement';
-import AdmissionConfiguration from './pages/school-admin/AdmissionConfiguration';
+const AdmissionManagement = lazy(() => import('./pages/school-admin/AdmissionManagement'));
+const AdmissionConfiguration = lazy(() => import('./pages/school-admin/AdmissionConfiguration'));
 
 const Gated = ({ featureKey, featureKeys, children }) => (
   <FeatureGate featureKey={featureKey} featureKeys={featureKeys}>{children}</FeatureGate>
@@ -114,19 +117,22 @@ const queryClient = new QueryClient({
       retry: 1,
       refetchOnWindowFocus: false,
       staleTime: 30000,
+      gcTime: 5 * 60 * 1000,
     },
   },
 });
 
 function AppRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={<ApexLoader label="Loading…" />}>
+      <Routes>
       {/* Auth routes */}
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/reset-password/new" element={<NewPassword />} />
       </Route>
 
       <Route element={<OnboardingLayout />}>
@@ -287,6 +293,14 @@ function AppRoutes() {
           )}
         />
         <Route
+          path="settings/staff-sign-in"
+          element={(
+            <ProtectedRoute roles={['school_admin']}>
+              <StaffSignInSettings />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
           path="settings/plans"
           element={(
             <ProtectedRoute roles={['school_admin']}>
@@ -332,7 +346,8 @@ function AppRoutes() {
       )}
       />
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 
@@ -341,6 +356,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AppToaster />
+        <CookieConsent />
         <BrowserRouter>
           <AuthProvider>
             <MaintenanceProvider>

@@ -131,6 +131,13 @@ def get_tenant_module_menu(tenant) -> list[dict[str, Any]]:
         return cached
 
     enabled = set(get_enabled_feature_keys(tenant))
+    enabled_features = {
+        feature.feature_key: feature
+        for feature in FeatureFlag.objects.filter(
+            feature_key__in=enabled,
+            is_active=True,
+        )
+    }
     modules: list[dict[str, Any]] = []
 
     for module in SCHOOL_MODULES:
@@ -141,6 +148,7 @@ def get_tenant_module_menu(tenant) -> list[dict[str, Any]]:
             child for child in module["children"]
             if child["feature_key"] in enabled and child["feature_key"] != "streams"
         ]
+        module_feature_keys = [key for key in module["feature_keys"] if key in enabled]
         modules.append({
             "key": module["key"],
             "label": module["label"],
@@ -148,6 +156,19 @@ def get_tenant_module_menu(tenant) -> list[dict[str, Any]]:
             "icon": module["icon"],
             "sort_order": module["sort_order"],
             "feature_key": module["feature_keys"][0],
+            "feature_keys": module_feature_keys,
+            # Permission configuration includes every enabled feature in this
+            # module, even when a feature intentionally has no standalone nav link.
+            "permission_features": [
+                {
+                    "feature_key": key,
+                    "label": enabled_features[key].feature_name,
+                    "icon": enabled_features[key].icon or module["icon"],
+                    "path": enabled_features[key].route_path or module["path"],
+                }
+                for key in module_feature_keys
+                if key in enabled_features
+            ],
             "enabled_count": len(children),
             "total_count": len(module["children"]),
             "children": children,

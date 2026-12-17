@@ -37,7 +37,7 @@ export const applicantPortalService = {
     }
   },
   me: () => request({ method: 'get', url: '/admissions/applicant/me/' }),
-  schools: (params = {}) => request({ method: 'get', url: '/admissions/public/schools/', params }),
+  schools: (params = {}, { signal } = {}) => request({ method: 'get', url: '/admissions/public/schools/', params, signal }),
   school: (slug) => request({ method: 'get', url: `/admissions/public/schools/${encodeURIComponent(slug)}/` }),
   applications: () => request({ method: 'get', url: '/admissions/applicant/applications/' }),
   createApplication: (vacancy, campus) => request({

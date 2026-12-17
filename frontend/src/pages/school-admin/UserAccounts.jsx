@@ -9,6 +9,7 @@ import StatusBadge from '../../components/StatusBadge';
 import PersonAvatar from '../../components/PersonAvatar';
 import { usersService } from '../../services/moduleService';
 import { ROLE_LABELS } from '../../config/schoolRoles';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 
 const TABS = [
   { key: 'staff', label: 'Staff', category: 'staff' },
@@ -23,15 +24,16 @@ function roleLabel(role) {
 export function UserAccounts() {
   const [tab, setTab] = useState('staff');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search.trim());
   const activeTab = TABS.find((t) => t.key === tab) || TABS[0];
 
   const { data = [], isLoading, isError } = useQuery({
-    queryKey: ['user-accounts', activeTab.category, search],
-    queryFn: () => usersService.list({
+    queryKey: ['user-accounts', activeTab.category, debouncedSearch],
+    queryFn: ({ signal }) => usersService.list({
       category: activeTab.category,
       page_size: 200,
-      search: search.trim() || undefined,
-    }),
+      search: debouncedSearch || undefined,
+    }, { signal }),
   });
 
   const columns = useMemo(() => [

@@ -7,6 +7,7 @@ import { FALLBACK_STAFF_ROLES, STAFF_CATEGORIES, EMPLOYMENT_TYPES, GENDER_OPTION
 import { usePermissions } from '../hooks/usePermissions';
 import { useAuth } from '../hooks/useAuth';
 import { emailValidationRules } from '../utils/emailValidation';
+import { PrivacyNotice } from './PrivacyNotice';
 
 const Section = ({ title, icon: Icon, children }) => (
   <div className="staff-form-section">
@@ -309,6 +310,7 @@ export function StaffOnboardForm({
         </div>
       </Section>
 
+      <PrivacyNotice className="mt-3 mb-1" />
       <div className="d-flex justify-content-end gap-2 pt-2">
         {!canSubmit && (
           <span className="text-muted small align-self-center me-2">You do not have permission to add staff.</span>

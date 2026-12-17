@@ -144,8 +144,9 @@ _DOS_ACADEMICS: dict[str, _PERM] = {
 
 _DOS_EXAMINATIONS: dict[str, _PERM] = {
     "examination_management": _rw(),
-    "assessment_management": _r(),
-    # DoS reads all marks/results and prints report cards — never enters/edits scores
+    # DoS may manage assessment lifecycle (including publishing), but cannot edit marks.
+    "assessment_management": _rw(),
+    # DoS reads all marks/results and prints report cards — never enters/edits scores.
     "marks_entry": _r(),
     "result_processing": _r(),
     "report_cards": _rw(),  # generate/print only; mark edits blocked in API
@@ -238,6 +239,54 @@ _BURSAR_FINANCE: dict[str, _PERM] = {
     "payslips": _r(),
 }
 
+_HOSTEL_MANAGER_PERMISSIONS: dict[str, _PERM] = {
+    "hostel_manager_workspace": _rw(),
+    "hostel_management": _rw(),
+    "rooms": _rw(),
+    "room_allocation": _rw(),
+    "hostel_maintenance": _rw(),
+    "hostel_visitors": _rw(),
+    "hostel_discipline": _rw(),
+    "hostel_inventory": _rw(),
+    "hostel_fees": _rw(),
+    "hostel_reports": _r(),
+    "dashboard_analytics": _r(),
+}
+
+_HR_MANAGER_PERMISSIONS: dict[str, _PERM] = {
+    "hr_manager_workspace": _rw(),
+    "staff_management": _rw(),
+    "hr_departments": _rw(),
+    "positions": _rw(),
+    "leave_types": _rw(),
+    "leave_requests": _rw(),
+    "performance_reviews": _rw(),
+    "staff_contracts": _rw(),
+    "staff_discipline": _rw(),
+    "staff_qualifications": _rw(),
+    "staff_documents": _rw(),
+    "work_schedules": _rw(),
+    "hr_reports": _r(),
+    "hr_analytics": _r(),
+    "staff_attendance": _r(),
+    # Payroll is separately permissioned; HR managers may view assigned structures.
+    "salary_structures": _r(),
+    "dashboard_analytics": _r(),
+}
+
+_LIBRARIAN_PERMISSIONS: dict[str, _PERM] = {
+    "librarian_workspace": _rw(),
+    "library_management": _rw(),
+    "book_categories": _rw(),
+    "borrowing": _rw(),
+    "returns": _rw(),
+    "reservations": _rw(),
+    "library_fines": _rw(),
+    "book_suppliers": _rw(),
+    "library_reports": _r(),
+    "dashboard_analytics": _r(),
+}
+
 DEFAULT_ROLE_FEATURE_PERMISSIONS: dict[str, dict[str, _PERM]] = {
     UserRole.TEACHER: {
         **_TEACHER_ACADEMICS,
@@ -315,6 +364,9 @@ DEFAULT_ROLE_FEATURE_PERMISSIONS: dict[str, dict[str, _PERM]] = {
         "lesson_attendance": _deny(),
         "staff_attendance": _deny(),
     },
+    UserRole.HOSTEL_MANAGER: _HOSTEL_MANAGER_PERMISSIONS,
+    UserRole.HR_MANAGER: _HR_MANAGER_PERMISSIONS,
+    UserRole.LIBRARIAN: _LIBRARIAN_PERMISSIONS,
 }
 
 

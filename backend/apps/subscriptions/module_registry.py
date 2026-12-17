@@ -167,7 +167,8 @@ SCHOOL_MODULES: list[dict[str, Any]] = [
         "sort_order": 6,
         "feature_keys": [
             "library_management", "book_categories", "borrowing",
-            "returns", "reservations", "library_fines",
+            "returns", "reservations", "library_fines", "librarian_workspace",
+            "book_suppliers", "library_reports",
         ],
         "children": [
             {"feature_key": "library_management", "label": "Catalog", "path": "/school-admin/library", "icon": "FiBookOpen"},
@@ -182,7 +183,11 @@ SCHOOL_MODULES: list[dict[str, Any]] = [
         "icon": "FiHome",
         "path": "/school-admin/hostel",
         "sort_order": 7,
-        "feature_keys": ["hostel_management", "rooms", "room_allocation"],
+        "feature_keys": [
+            "hostel_management", "rooms", "room_allocation", "hostel_manager_workspace",
+            "hostel_maintenance", "hostel_visitors", "hostel_discipline",
+            "hostel_inventory", "hostel_fees", "hostel_reports",
+        ],
         "children": [
             {"feature_key": "hostel_management", "label": "Hostels", "path": "/school-admin/hostel", "icon": "FiHome"},
             {"feature_key": "rooms", "label": "Rooms", "path": "/school-admin/hostel/rooms", "icon": "FiGrid"},
@@ -227,7 +232,9 @@ SCHOOL_MODULES: list[dict[str, Any]] = [
         "sort_order": 10,
         "feature_keys": [
             "hr_departments", "positions", "leave_types",
-            "leave_requests", "performance_reviews",
+            "leave_requests", "performance_reviews", "hr_manager_workspace",
+            "staff_contracts", "staff_discipline", "staff_qualifications",
+            "staff_documents", "work_schedules", "hr_reports", "hr_analytics",
         ],
         "children": [
             {"feature_key": "staff_management", "label": "Staffs", "path": "/school-admin/hr/staffs", "icon": "FiBriefcase"},

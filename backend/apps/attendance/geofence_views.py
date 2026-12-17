@@ -38,6 +38,8 @@ class SchoolGeofenceView(APIView):
     permission_classes = [IsAuthenticated, TenantActivePermission]
 
     def get(self, request: Request) -> Response:
+        if not _is_school_admin(request.user):
+            return Response({"success": False, "message": "Only school administrators can view the live campus map."}, status=403)
         tenant = request.user.tenant
         fence = get_geofence(tenant)
         return Response({"success": True, "data": geofence_payload(fence)})

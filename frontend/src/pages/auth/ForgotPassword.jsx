@@ -6,6 +6,7 @@ import { FiMail, FiArrowLeft, FiShield } from 'react-icons/fi';
 import { authService } from '../../services/authService';
 import { extractApiError, notify } from '../../utils/notify';
 import { emailValidationRules } from '../../utils/emailValidation';
+import { PASSWORD_RESET_EMAIL_KEY, PASSWORD_RESET_GRANT_KEY } from './ResetPassword';
 
 export function ForgotPassword() {
   const navigate = useNavigate();
@@ -16,10 +17,13 @@ export function ForgotPassword() {
     setLoading(true);
     try {
       const result = await authService.requestPasswordResetOtp(data.email);
+      const normalizedEmail = data.email.trim();
+      sessionStorage.setItem(PASSWORD_RESET_EMAIL_KEY, normalizedEmail);
+      sessionStorage.removeItem(PASSWORD_RESET_GRANT_KEY);
       notify.success(result?.message || 'Verification code sent.');
       navigate('/reset-password', {
         state: {
-          email: data.email.trim(),
+          email: normalizedEmail,
           expiresInMinutes: result?.data?.expires_in_minutes ?? 10,
         },
       });
@@ -48,8 +52,8 @@ export function ForgotPassword() {
         </div>
       </div>
       <p className="text-muted mb-4 small">
-        Enter the email on your account. We&apos;ll send a 6-digit verification code from
-        {' '}<strong>client.apexhub@gmail.com</strong> to reset your password securely.
+        Enter your email address. We&apos;ll send a verification code from
+        {' '}<strong>client.apexhub@gmail.com</strong> to continue securely.
       </p>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate>

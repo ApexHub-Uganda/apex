@@ -198,13 +198,13 @@ def _resolve_feature_permission(
             feat = stored_features[feature_key]
             return {
                 "can_read": bool(feat.get("can_read")),
-                "can_write": bool(feat.get("can_write")) and bool(mod_perms.get("can_read")),
+                "can_write": bool(feat.get("can_write")) and bool(mod_perms.get("can_write")),
             }
         default = get_default_feature_permission(canonical, feature_key)
         if default is not None:
             return {
                 "can_read": bool(default.get("can_read")) and bool(mod_perms.get("can_read")),
-                "can_write": bool(default.get("can_write")) and bool(mod_perms.get("can_read")),
+                "can_write": bool(default.get("can_write")) and bool(mod_perms.get("can_write")),
             }
         return {"can_read": False, "can_write": False}
 
@@ -212,7 +212,7 @@ def _resolve_feature_permission(
     if default is not None:
         return {
             "can_read": bool(default.get("can_read")) and bool(mod_perms.get("can_read")),
-            "can_write": bool(default.get("can_write")) and bool(mod_perms.get("can_read")),
+            "can_write": bool(default.get("can_write")) and bool(mod_perms.get("can_write")),
         }
     return {
         "can_read": bool(mod_perms.get("can_read")),
@@ -233,11 +233,13 @@ def get_effective_feature_permissions(tenant, role: str) -> dict[str, dict[str, 
     for module in plan_menu:
         module_key = module["key"]
         mod_perms = module_perms.get(module_key, {"can_read": False, "can_write": False})
-        children = module.get("children", [])
-        granular = _module_is_granular(stored_features, children)
+        feature_keys = module.get("feature_keys") or [
+            child["feature_key"] for child in module.get("children", [])
+        ]
+        feature_rows = [{"feature_key": key} for key in feature_keys]
+        granular = _module_is_granular(stored_features, feature_rows)
 
-        for child in children:
-            feature_key = child["feature_key"]
+        for feature_key in feature_keys:
             next_perm = _resolve_feature_permission(
                 canonical=canonical,
                 feature_key=feature_key,
@@ -491,11 +493,11 @@ def get_role_permission_matrix(tenant) -> dict[str, Any]:
 
             default = defaults.get(module_key, {"can_read": False, "can_write": False})
             current = custom_modules.get(module_key, default)
-            children = module.get("children", [])
-            granular = _module_is_granular(custom_features, children)
+            permission_features = module.get("permission_features") or module.get("children", [])
+            granular = _module_is_granular(custom_features, permission_features)
 
             feature_cells: dict[str, dict[str, Any]] = {}
-            for child in children:
+            for child in permission_features:
                 feature_key = child["feature_key"]
                 if granular:
                     feat_current = custom_features.get(
@@ -565,9 +567,12 @@ def save_role_permissions(
 
     plan_modules = {m["key"] for m in get_tenant_module_menu(tenant)}
     plan_features = {
-        child["feature_key"]
+        feature_key
         for module in get_tenant_module_menu(tenant)
-        for child in module.get("children", [])
+        for feature_key in (
+            module.get("feature_keys")
+            or [child["feature_key"] for child in module.get("children", [])]
+        )
     }
     valid_roles = {normalize_role(r) for r in UserRole.CONFIGURABLE_ROLES}
 

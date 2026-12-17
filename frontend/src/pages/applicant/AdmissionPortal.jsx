@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FiArrowLeft, FiArrowRight, FiBookOpen, FiCheck, FiFileText, FiMapPin, FiSearch, FiShield, FiUpload, FiUser, FiLogOut } from 'react-icons/fi';
@@ -6,7 +6,10 @@ import { Logo } from '../../components/Logo';
 import { EmptyState } from '../../components/EmptyState';
 import { ApexLoader } from '../../components/ApexLoader';
 import applicantPortalService, { applicantApiError } from '../../services/applicantPortalService';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import './admissions.css';
+import { PrivacyNotice, PrivacyFooterLinks } from '../../components/PrivacyNotice';
+import { privacyPageUrl } from '../../utils/privacyLinks';
 
 const statusLabels = {
   draft: 'Draft', pending: 'Submitted', under_review: 'In review', info_requested: 'Action needed',
@@ -29,7 +32,7 @@ function ApplicantShell({ children }) {
   return (
     <div className="applicant-shell">
       <header className="applicant-header">
-        <Link to="/" className="applicant-brand" aria-label="Apex Hub home"><Logo size={34} /><span>Apex Hub</span></Link>
+        <Link to="/" className="applicant-brand" aria-label="Apex Hub home"><Logo size={36} showText={false} /><span>Apex Hub</span></Link>
         <nav className="applicant-nav" aria-label="Applicant navigation">
           <Link to="/apply">Find a school</Link>
           {hasSession ? (
@@ -41,7 +44,7 @@ function ApplicantShell({ children }) {
         </nav>
       </header>
       <main className="applicant-main">{children}</main>
-      <footer className="applicant-footer"><FiShield /> Your application information is shared only with the school you choose.</footer>
+      <footer className="applicant-footer"><FiShield /> Your application is routed to the school and campus shown. Its authorized admissions team reviews it. <PrivacyFooterLinks className="mt-2" /></footer>
     </div>
   );
 }
@@ -49,9 +52,14 @@ function ApplicantShell({ children }) {
 function SchoolDirectoryPage() {
   const [search, setSearch] = useState('');
   const [city, setCity] = useState('');
+  const debouncedSearch = useDebouncedValue(search.trim());
+  const debouncedCity = useDebouncedValue(city.trim());
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['applicant-schools', search, city],
-    queryFn: () => applicantPortalService.schools({ search, city }),
+    queryKey: ['applicant-schools', debouncedSearch, debouncedCity],
+    queryFn: ({ signal }) => applicantPortalService.schools(
+      { search: debouncedSearch, city: debouncedCity },
+      { signal },
+    ),
     staleTime: 30000,
   });
   const schools = data?.schools || [];
@@ -206,8 +214,11 @@ function SignInPage() {
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const attemptedCodeRef = useRef('');
+  const verifyingRef = useRef(false);
   const next = params.get('next') || '/apply/applications';
   const requestCode = async (event) => {
     event.preventDefault(); setBusy(true); setError(''); setMessage('');
@@ -217,13 +228,29 @@ function SignInPage() {
     } catch (err) { setError(applicantApiError(err)); }
     finally { setBusy(false); }
   };
-  const verifyCode = async (event) => {
-    event.preventDefault(); setBusy(true); setError('');
+  const verifyCode = useCallback(async (candidate) => {
+    if (!sent || candidate.length !== 6 || verifyingRef.current || attemptedCodeRef.current === candidate) return;
+    attemptedCodeRef.current = candidate;
+    verifyingRef.current = true;
+    setVerifying(true);
+    setError('');
     try {
-      await applicantPortalService.verifyCode(email.trim(), code.trim());
+      await applicantPortalService.verifyCode(email.trim(), candidate);
       navigate(next.startsWith('/apply') ? next : '/apply/applications', { replace: true });
     } catch (err) { setError(applicantApiError(err)); }
-    finally { setBusy(false); }
+    finally {
+      verifyingRef.current = false;
+      setVerifying(false);
+    }
+  }, [email, navigate, next, sent]);
+
+  useEffect(() => {
+    if (sent && code.length === 6) verifyCode(code);
+  }, [code, sent, verifyCode]);
+
+  const retryCodeVerification = () => {
+    attemptedCodeRef.current = '';
+    verifyCode(code);
   };
   return (
     <ApplicantShell>
@@ -239,16 +266,20 @@ function SignInPage() {
             <button className="btn btn-primary btn-lg w-100 mt-3" disabled={busy}>{busy ? 'Sending code…' : 'Email me a sign-in code'}</button>
           </form>
         ) : (
-          <form onSubmit={verifyCode}>
+          <form onSubmit={(event) => { event.preventDefault(); if (error) retryCodeVerification(); }}>
             <p className="applicant-code-destination">Code sent to <strong>{email}</strong></p>
             <label className="form-label" htmlFor="applicant-code">6-digit code</label>
-            <input id="applicant-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} className="form-control form-control-lg applicant-code-input" required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />
-            <button className="btn btn-primary btn-lg w-100 mt-3" disabled={busy}>{busy ? 'Verifying…' : 'Verify and continue'}</button>
-            <button type="button" className="btn btn-link w-100 mt-2" onClick={() => { setSent(false); setCode(''); setMessage(''); }}>Use another email</button>
+            <input id="applicant-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} className="form-control form-control-lg applicant-code-input" required value={code} disabled={verifying} aria-describedby="applicant-code-help" onChange={(event) => { const value = event.target.value.replace(/\D/g, '').slice(0, 6); setCode(value); setError(''); if (value.length < 6) attemptedCodeRef.current = ''; }} />
+            <div id="applicant-code-help" className="small text-muted mt-2" role="status" aria-live="polite">
+              {verifying ? 'Verifying code…' : 'Verification starts automatically when all 6 digits are entered.'}
+            </div>
+            {error && <div className="alert alert-danger mt-3 mb-0" role="alert">{error}</div>}
+            {error && code.length === 6 && <button type="button" className="btn btn-outline-primary w-100 mt-3" onClick={retryCodeVerification} disabled={verifying}>Try verification again</button>}
+            <button type="button" className="btn btn-link w-100 mt-2" disabled={verifying} onClick={() => { setSent(false); setCode(''); setMessage(''); setError(''); attemptedCodeRef.current = ''; }}>Use another email</button>
           </form>
         )}
         {message && <div className="alert alert-info mt-3 mb-0" role="status">{message}</div>}
-        {error && <div className="alert alert-danger mt-3 mb-0" role="alert">{error}</div>}
+        {!sent && error && <div className="alert alert-danger mt-3 mb-0" role="alert">{error}</div>}
       </section>
     </ApplicantShell>
   );
@@ -444,6 +475,7 @@ function ApplicationFormPage() {
                   </div>;
                 })}
               </section>}
+              <PrivacyNotice className="mt-3">Your application data is handled by Apex Hub to provide the admissions service and made available to the school and campus shown for its admissions process. Review the <a href={privacyPageUrl()}>Apex Hub Privacy Policy</a>.</PrivacyNotice>
               <div className="applicant-form-actions">
                 <button className="btn btn-outline-primary" disabled={save.isPending || busyFile} onClick={() => save.mutate(basePayload)}>{save.isPending ? 'Saving…' : 'Save draft'}</button>
                 <button className="btn btn-primary" disabled={save.isPending || submit.isPending || busyFile} onClick={async () => {
@@ -464,7 +496,7 @@ function ApplicationFormPage() {
           )}
         </div>
         <aside className="applicant-form-aside">
-          <div className="applicant-aside-card"><span className="applicant-aside-icon"><FiShield /></span><h2>Your privacy</h2><p>Only this school’s authorized admissions staff can review your application and documents.</p></div>
+          <div className="applicant-aside-card"><span className="applicant-aside-icon"><FiShield /></span><h2>Your privacy</h2><p>The selected school’s admissions team reviews your application. Apex Hub hosts the service and may process information to operate it. See our <a href={privacyPageUrl()}>Privacy Policy</a>.</p></div>
           <div className="applicant-aside-card"><span className="applicant-aside-icon"><FiCheck /></span><h2>Save as you go</h2><p>Your draft stays attached to your verified email so you can return later.</p></div>
         </aside>
       </div>

@@ -631,7 +631,6 @@ export function TimetableWizard() {
     });
 
     if (withSubject.length === 0) {
-      // eslint-disable-next-line no-console
       console.warn('[timetable] no teaching subjects in payload', {
         mapKeys: Object.keys(map),
         mapSample: Object.values(map).slice(0, 5),

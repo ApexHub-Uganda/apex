@@ -13,7 +13,12 @@ export function usePermissions() {
   } = useTenantContext();
 
   const permissionList = useMemo(
-    () => permissions?.length ? permissions : (user?.permissions || []),
+    // An empty list from the active tenant context is authoritative. Falling
+    // back based on length can reuse the previous role's privileges after a
+    // dual-role switch.
+    () => (Array.isArray(permissions)
+      ? permissions
+      : (Array.isArray(user?.permissions) ? user.permissions : [])),
     [permissions, user?.permissions],
   );
 
