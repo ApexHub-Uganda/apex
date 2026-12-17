@@ -34,6 +34,8 @@ DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
 NGROK_DOMAIN = env("NGROK_DOMAIN", default="").strip()
 PUBLIC_APP_URL = env("PUBLIC_APP_URL", default="").strip().rstrip("/")
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="").strip()
+GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", default="").strip()
 TRUST_PROXY_HEADERS = env.bool("TRUST_PROXY_HEADERS", default=bool(NGROK_DOMAIN or PUBLIC_APP_URL))
 
 # WebAuthn / passkeys (staff attendance biometrics)
@@ -297,6 +299,9 @@ REST_FRAMEWORK = {
         "password_reset": "5/hour",
         "applicant_code": "5/hour",
         "applicant_code_verify": "10/hour",
+        "google_nonce": "20/hour",
+        "google_login": "10/minute",
+        "google_link": "10/minute",
     },
 }
 

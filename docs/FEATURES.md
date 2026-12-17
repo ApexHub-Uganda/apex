@@ -2,6 +2,44 @@
 
 Implemented features with code entry points. Use this when extending or debugging.
 
+## Admissions
+
+### Multi-school learner application portal
+
+Public school discovery and applications, with school-owned intakes, campus-aware vacancies, versioned forms, applicant email-code accounts, private documents and controlled student enrollment.
+
+| Area | Path |
+|------|------|
+| Detailed architecture, routes, models, security and extension guide | [ADMISSIONS_PORTAL.md](ADMISSIONS_PORTAL.md) |
+| Domain models | `backend/apps/admissions/models.py` |
+| Applicant auth + public/applicant APIs | `backend/apps/admissions/applicant_auth.py`, `portal_views.py` |
+| Staff APIs + decisions/enrollment | `backend/apps/admissions/views.py`, `services.py` |
+| API routes | `/api/v1/admissions/` in `backend/apps/admissions/urls.py` |
+| Public UI | `frontend/src/pages/applicant/AdmissionPortal.jsx` (`/apply/*`) |
+| School setup/review | `frontend/src/pages/school-admin/AdmissionConfiguration.jsx`, `AdmissionManagement.jsx` |
+| Applicant API client | `frontend/src/services/applicantPortalService.js` |
+
+The applicant token is intentionally distinct from the Apex Hub staff JWT. See the deep-dive document before modifying identity, tenant ownership, form versions, file access or admission-to-student behavior.
+
+## Authentication
+
+### Google sign-in and explicit account linking
+
+Google Identity Services popup authorization-code sign-in integrated with the existing Apex Hub account, JWT, role and tenant behavior.
+
+| Area | Path |
+|------|------|
+| Detailed flow, configuration, security and release checklist | [GOOGLE_SIGN_IN.md](GOOGLE_SIGN_IN.md) |
+| Backend code exchange and account resolution | `backend/apps/accounts/google_auth.py` |
+| Identity/state models | `backend/apps/accounts/models.py` (`GoogleIdentity`, `GoogleAuthNonce`) |
+| API routes | `/api/v1/auth/google/*` in `backend/apps/accounts/urls.py` |
+| GIS popup control | `frontend/src/components/auth/GoogleIdentityButton.jsx` |
+| Existing login/context integration | `frontend/src/pages/auth/Login.jsx`, `frontend/src/context/AuthContext.jsx` |
+| Account linking UI | Profile → Security in `frontend/src/pages/shared/ProfileWorkspace.jsx` |
+| Tests | `backend/tests/test_google_auth.py`; password auth regression: `backend/tests/test_auth.py` |
+
+Google identity establishes who signed in; Apex Hub remains authoritative for what that user may access and do.
+
 ## Platform — Super Admin
 
 ### Platform broadcasts (email / SMS / WhatsApp)

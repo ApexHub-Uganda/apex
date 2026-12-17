@@ -34,6 +34,7 @@ frontend/build/
 .env
 .env.local
 .env.*.local
+OAuthclient_secret.json
 
 # IDE
 .idea/

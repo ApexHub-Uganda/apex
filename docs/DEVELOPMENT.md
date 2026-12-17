@@ -55,7 +55,7 @@ python -m pytest -k "delete" -v     # filter by name
 
 | File | Covers |
 |------|--------|
-| `test_auth.py` | Login, JWT |
+| `test_auth.py` | Password/JWT login, logout and token behavior |
 | `test_tenant_isolation.py` | Multi-tenant queryset filtering |
 | `test_plan_inheritance.py` | Plan tier feature rules |
 | `test_plan_upgrade.py` | Upgrade catalog |
@@ -65,6 +65,10 @@ python -m pytest -k "delete" -v     # filter by name
 | `test_plan_advertisements.py` | Plan upgrade ads |
 | `test_platform_broadcast.py` | Broadcast CRUD, send, schedule, delete |
 | `test_integration_providers.py` | Email/SMS/WhatsApp provider payloads |
+| `test_google_auth.py` | Google authorization-code exchange, verified identity resolution and account-link safeguards |
+| `test_admissions.py` | Admission vacancies, applications and admission-to-learner workflows |
+
+Admissions test coverage is maintained in the repository’s admissions-focused test modules. The domain and extension map is in [ADMISSIONS_PORTAL.md](ADMISSIONS_PORTAL.md); Google provider configuration and release checks are in [GOOGLE_SIGN_IN.md](GOOGLE_SIGN_IN.md).
 
 ### Fixtures (`tests/conftest.py`)
 

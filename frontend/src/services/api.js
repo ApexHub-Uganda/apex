@@ -80,6 +80,8 @@ const clearStoredTokens = () => {
 // (e.g. /subscriptions/plans/ must not strip auth from /subscriptions/plans/manage/).
 const AUTH_SKIP_PATHS = [
   '/auth/login/',
+  '/auth/google/',
+  '/auth/google/nonce/',
   '/auth/refresh/',
   '/auth/register/',
   '/tenants/register/',

@@ -31,6 +31,13 @@ from apps.accounts.views import (
     UserDeviceViewSet,
     UserViewSet,
 )
+from apps.accounts.google_auth import (
+    GoogleIdentityStatusView,
+    GoogleLinkNonceView,
+    GoogleLinkView,
+    GoogleNonceView,
+    GoogleSignInView,
+)
 
 router = DefaultRouter()
 router.register("users", UserViewSet, basename="user")
@@ -39,6 +46,11 @@ router.register("devices", UserDeviceViewSet, basename="device")
 
 urlpatterns = [
     path("login/", CustomTokenObtainPairView.as_view(), name="token-obtain"),
+    path("google/", GoogleSignInView.as_view(), name="google-sign-in"),
+    path("google/nonce/", GoogleNonceView.as_view(), name="google-sign-in-nonce"),
+    path("google/link-nonce/", GoogleLinkNonceView.as_view(), name="google-link-nonce"),
+    path("google/link/", GoogleLinkView.as_view(), name="google-link"),
+    path("google/status/", GoogleIdentityStatusView.as_view(), name="google-identity-status"),
     path("refresh/", CustomTokenRefreshView.as_view(), name="token-refresh"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("me/", MeView.as_view(), name="me"),

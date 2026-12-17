@@ -25,6 +25,8 @@ src/
 
 ## Routing
 
+The public admissions application lives under `/apply/*` and does not use the school-admin guard; see [ADMISSIONS_PORTAL.md](ADMISSIONS_PORTAL.md). Google sign-in is integrated in the existing login page and Profile → Security using the existing `AuthContext`; see [GOOGLE_SIGN_IN.md](GOOGLE_SIGN_IN.md).
+
 Defined in `App.jsx`:
 
 | Prefix | Layout | Guard |

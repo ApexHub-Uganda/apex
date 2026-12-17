@@ -13,6 +13,7 @@ import { extractApiError, notify } from '../../utils/notify';
 import { getRoleLabel, normalizeRole } from '../../config/schoolRoles';
 import { emailValidationRules } from '../../utils/emailValidation';
 import { ApexLoader } from '../../components/ApexLoader';
+import GoogleIdentityButton from '../../components/auth/GoogleIdentityButton';
 
 const FIELD_LABELS = {
   first_name: 'First name',
@@ -43,6 +44,11 @@ export function ProfileWorkspace() {
     queryKey: ['profile', 'me', user?.id],
     queryFn: () => authService.getProfile(),
     enabled: !!user,
+  });
+  const { data: googleIdentity } = useQuery({
+    queryKey: ['google-identity-status', user?.id],
+    queryFn: () => authService.getGoogleIdentityStatus(),
+    enabled: Boolean(user && activeTab === 'security'),
   });
 
   const completion = profile?.profile_completion;
@@ -630,24 +636,44 @@ export function ProfileWorkspace() {
       </form>
 
       {activeTab === 'security' && (
-        <WorkspaceSection title="Password" description="Change your portal login password." icon={FiLock}>
-          <form onSubmit={handlePwSubmit((data) => passwordMutation.mutate(data))} className="row g-3" style={{ maxWidth: 480 }}>
-            <div className="col-12">
-              <label className="form-label small fw-medium">Current password</label>
-              <input type="password" className="form-control" {...registerPw('old_password', { required: true })} />
-            </div>
-            <div className="col-12">
-              <label className="form-label small fw-medium">New password</label>
-              <input type="password" className="form-control" {...registerPw('new_password', { required: true, minLength: 8 })} />
-              {pwErrors.new_password && <div className="text-danger small">Minimum 8 characters</div>}
-            </div>
-            <div className="col-12">
-              <button type="submit" className="btn btn-primary" disabled={passwordMutation.isPending}>
-                {passwordMutation.isPending ? 'Updating…' : 'Update password'}
-              </button>
-            </div>
-          </form>
-        </WorkspaceSection>
+        <>
+          <WorkspaceSection title="Password" description="Change your portal login password." icon={FiLock}>
+            <form onSubmit={handlePwSubmit((data) => passwordMutation.mutate(data))} className="row g-3" style={{ maxWidth: 480 }}>
+              <div className="col-12">
+                <label className="form-label small fw-medium">Current password</label>
+                <input type="password" className="form-control" {...registerPw('old_password', { required: true })} />
+              </div>
+              <div className="col-12">
+                <label className="form-label small fw-medium">New password</label>
+                <input type="password" className="form-control" {...registerPw('new_password', { required: true, minLength: 8 })} />
+                {pwErrors.new_password && <div className="text-danger small">Minimum 8 characters</div>}
+              </div>
+              <div className="col-12">
+                <button type="submit" className="btn btn-primary" disabled={passwordMutation.isPending}>
+                  {passwordMutation.isPending ? 'Updating…' : 'Update password'}
+                </button>
+              </div>
+            </form>
+          </WorkspaceSection>
+          <WorkspaceSection title="Google sign-in" description="Link a verified Google account to your existing Apex Hub login." icon={FiShield}>
+            {googleIdentity?.linked ? (
+              <div className="alert alert-success mb-0" role="status">Google sign-in is linked to {googleIdentity.email}.</div>
+            ) : (
+              <div style={{ maxWidth: 400 }}>
+                <p className="text-muted small">You must already be signed in to link Google. Use the same verified email as your Apex Hub account. Roles and school access are not changed.</p>
+                <GoogleIdentityButton
+                  intent="link"
+                  align="left"
+                  onCredential={async (credential) => {
+                    const result = await authService.linkGoogleIdentity(credential);
+                    await queryClient.invalidateQueries({ queryKey: ['google-identity-status', user?.id] });
+                    notify.success(result.message || 'Google sign-in linked.');
+                  }}
+                />
+              </div>
+            )}
+          </WorkspaceSection>
+        </>
       )}
 
       {(editable.staff_profile || adminOnly.staff_profile) && activeTab === 'personal' && (

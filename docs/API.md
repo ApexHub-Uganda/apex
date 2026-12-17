@@ -38,6 +38,23 @@ Authorization: Bearer <access_token>
 | POST | `/auth/email/verify/` | Verify email |
 | GET | `/auth/sessions/` | Active sessions |
 | GET | `/auth/login-history/` | Login history |
+| GET | `/auth/google/nonce/` | Obtain short-lived Google popup state |
+| POST | `/auth/google/` | Exchange GIS authorization code and sign in a linked Apex Hub account |
+| GET | `/auth/google/link-nonce/` | Obtain state for authenticated Google account linking |
+| POST | `/auth/google/link/` | Link Google to the currently authenticated Apex Hub user |
+| GET | `/auth/google/status/` | Check whether the current user has a Google identity linked |
+
+Google sign-in uses the server-side authorization-code flow; see [GOOGLE_SIGN_IN.md](GOOGLE_SIGN_IN.md) for origin configuration, client-secret handling, state/origin validation and linking rules. Google sign-in does not create users or roles.
+
+## Multi-school applicant portal
+
+Applicant accounts use a separate opaque session token, not the Apex Hub JWT. Applicant API requests use:
+
+```http
+Authorization: Applicant <applicant-session-token>
+```
+
+Public discovery, email-code authentication, application drafts, private documents, school-side review and enrollment endpoints are documented in [ADMISSIONS_PORTAL.md](ADMISSIONS_PORTAL.md). Do not treat applicant tokens as staff tokens or accept applicant-supplied tenant IDs.
 
 ## Tenants
 

@@ -9,17 +9,18 @@ import { useTheme } from '../../hooks/useTheme';
 import { getLoginErrorMessage } from '../../utils/authErrors';
 import { notify } from '../../utils/notify';
 import { emailFormatRules } from '../../utils/emailValidation';
+import GoogleIdentityButton from '../../components/auth/GoogleIdentityButton';
 
 
 export function Login() {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const { register, handleSubmit, getValues, formState: { errors } } = useForm({
     defaultValues: { remember: true },
   });
 
@@ -30,29 +31,38 @@ export function Login() {
     }
   }, [location.state?.message, location.pathname, navigate]);
 
+  const finishLogin = (result) => {
+    if (result.user?.must_change_password) {
+      notify.info('Please set a new password to continue.');
+      navigate('/school-admin', { replace: true });
+      return;
+    }
+    notify.success(`Welcome back, ${result.user.first_name || 'there'}!`);
+    const from = location.state?.from?.pathname;
+    if (result.user.role === 'super_admin') {
+      navigate(from || '/super-admin', { replace: true });
+    } else if (isSchoolPortalRole(result.user.role) || result.user.is_school_portal_user) {
+      navigate('/school-admin', { replace: true });
+    } else {
+      navigate(from || '/school-admin', { replace: true });
+    }
+  };
+
   const onSubmit = async (data) => {
     setLoading(true);
     try {
       const result = await login(data);
-      if (result.user?.must_change_password) {
-        notify.info('Please set a new password to continue.');
-        navigate('/school-admin', { replace: true });
-        return;
-      }
-      notify.success(`Welcome back, ${result.user.first_name || 'there'}!`);
-      const from = location.state?.from?.pathname;
-      if (result.user.role === 'super_admin') {
-        navigate(from || '/super-admin', { replace: true });
-      } else if (isSchoolPortalRole(result.user.role) || result.user.is_school_portal_user) {
-        navigate('/school-admin', { replace: true });
-      } else {
-        navigate(from || '/school-admin', { replace: true });
-      }
+      finishLogin(result);
     } catch (err) {
       notify.error(getLoginErrorMessage(err));
     } finally {
       setLoading(false);
     }
+  };
+
+  const onGoogleCredential = async (credential) => {
+    const result = await loginWithGoogle(credential, getValues('remember') ?? true);
+    finishLogin(result);
   };
 
   return (
@@ -128,6 +138,9 @@ export function Login() {
           )}
         </button>
       </form>
+
+      <div className="google-login-divider" aria-hidden="true"><span>or</span></div>
+      <GoogleIdentityButton intent="signin" onCredential={onGoogleCredential} disabled={loading} onBusyChange={setLoading} />
 
       <div className="text-center mt-4">
         <span className="text-muted small">Don&apos;t have an account? </span>

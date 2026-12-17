@@ -1,5 +1,7 @@
 # Apex Hub Database Schema
 
+For full domain relationships and lifecycle notes for newer application/auth features, see [ADMISSIONS_PORTAL.md](ADMISSIONS_PORTAL.md) and [GOOGLE_SIGN_IN.md](GOOGLE_SIGN_IN.md).
+
 PostgreSQL with UUID primary keys, foreign keys, indexes, soft deletes, and audit fields.
 
 ## Core Patterns
