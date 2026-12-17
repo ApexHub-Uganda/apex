@@ -30,6 +30,8 @@ import {
   booksService,
   bookCategoriesService,
   bookLocationsService,
+  bookSuppliersService,
+  libraryAcquisitionsService,
   leaveTypesService,
   hrPositionsService,
   departmentsService,
@@ -115,6 +117,12 @@ const OPTION_LOADERS = {
   }))),
   book_locations: () => bookLocationsService.list({ page_size: 500 }).then((rows) => rows.map((l) => ({
     value: l.id, label: l.name,
+  }))),
+  book_suppliers: () => bookSuppliersService.list({ page_size: 500 }).then((rows) => rows.map((s) => ({
+    value: s.id, label: s.name,
+  }))),
+  acquisitions: () => libraryAcquisitionsService.list({ page_size: 500 }).then((rows) => rows.map((a) => ({
+    value: a.id, label: a.reference || `${a.source} — ${a.received_date}`,
   }))),
   leave_types: () => leaveTypesService.list({ page_size: 500 }).then((rows) => rows.map((t) => ({
     value: t.id, label: t.name,

@@ -29,6 +29,8 @@ class LeaveTypeSerializer(TenantValidatedSerializer):
 
 
 class PositionSerializer(TenantValidatedSerializer):
+    department_name = serializers.CharField(source="department.name", read_only=True, default="")
+
     class Meta:
         model = Position
         fields = "__all__"
@@ -109,6 +111,7 @@ class PerformanceReviewSerializer(TenantValidatedSerializer):
 
 class StaffContractSerializer(TenantValidatedSerializer):
     staff_name = serializers.CharField(source="staff.full_name", read_only=True)
+    position_title = serializers.CharField(source="position.title", read_only=True, default="")
 
     class Meta:
         model = StaffContract

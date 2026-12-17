@@ -140,7 +140,7 @@ class EmploymentHistory(BaseModel):
     effective_date = models.DateField()
     change_type = models.CharField(max_length=30, choices=[
         ("onboarded", "Onboarded"), ("department", "Department change"),
-        ("promotion", "Promotion"), ("contract", "Contract change"),
+        ("promotion", "Promotion"), ("designation", "Designation change"), ("contract", "Contract change"),
         ("status", "Employment status change"), ("offboarded", "Offboarded"),
     ])
     previous_value = models.CharField(max_length=255, blank=True)

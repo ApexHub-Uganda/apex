@@ -1,6 +1,6 @@
 # Library and Human Resource Module Completion Proposal
 
-**Status:** Discovery baseline and implementation design  
+**Status:** Discovery baseline with implementation completed in the current working tree; see implementation notes and verification below.
 **Scope:** Library Management and Human Resource Management, plus the shared integrations required to operate them.  
 **Repository reviewed:** Apex Hub Django REST backend and React frontend in this workspace.
 
@@ -9,6 +9,47 @@
 Apex Hub already has tenant-aware Library and HR apps, subscription feature keys, staff/student records, school role permissions, and starter dashboards. The work is therefore a completion and hardening effort, not a greenfield module build. The main gaps are operational APIs, durable workflow rules, object-level validation, copy-level library inventory, and user journeys that connect the existing records to day-to-day tasks.
 
 The implementation should preserve the existing Django app boundaries, `BaseModel` tenant/audit/soft-delete conventions, `BaseModelViewSet` filtering, `RequiresFeature` plan and role gates, existing `Student` and `Staff` identities, and the current React Router, React Query, and module navigation patterns. Library charges will remain an explicitly recorded/reconciled school ledger unless an existing finance receipt flow is proven suitable; this work will not claim to process money. Existing payroll and staff attendance apps remain authoritative for those functions.
+
+## Implementation status and extension guide
+
+This document began as a discovery and design proposal. The implementation is now represented in the working tree, but the school PostgreSQL database was unavailable during this work, so migrations have not been applied to a live/local application database. Treat the migration files as pending until an operator applies them in the normal deployment process.
+
+### Library module
+
+- Schema and compatibility: `backend/apps/library/models.py`; additive migration `backend/apps/library/migrations/0003_bookcopyevent_booklocation_libraryacquisition_and_more.py`. Legacy book totals remain, while `BookCopy` introduces accession-level inventory. The migration backfills copies and attaches existing active loans deterministically; accession values are marked for physical-label verification. `LibraryPolicy` is one row per tenant by design.
+- Business rules: `backend/apps/library/workflow.py` is the canonical issue, return, renew, reservation, fine and copy-state transition layer. Keep state transitions here so API actions cannot bypass locking, policy limits, or inventory reconciliation.
+- API: `backend/apps/library/urls.py` registers books, copies, borrows, categories, suppliers, locations, reservations, fines, acquisitions and acquisition lines; workspace, policy and reports are explicit routes. `backend/apps/library/views.py` contains tenant/feature-gated viewsets and workflow actions; serializers validate tenant-bound relations in `serializers.py`.
+- Frontend and navigation: `frontend/src/config/schoolModules.js`, `schoolAdminRoutes.jsx`, `entityRegistryExtras.jsx`, and `services/moduleService.js` connect fallback navigation, routes, form metadata and API actions. `frontend/src/pages/school-admin/LibrarySubmodule.jsx` reuses the shared entity-list experience. The API-generated sidebar is defined separately in `backend/apps/subscriptions/module_registry.py`; keep the two registries synchronized when adding visible entries.
+- Reporting: `backend/apps/library/reports.py` builds report data; `report_views.py` validates report type and date range. Supported report groups are circulation, overdue, fines, inventory and reservations.
+
+### Human Resources module
+
+- Schema: `backend/apps/hr/models.py`; additive migration `backend/apps/hr/migrations/0004_employmenthistory_leavebalance_and_more.py`. Existing `Staff`, `Department`, `Leave` string types and payroll remain authoritative. Added employment history and annual leave balances complement those records; they do not replace staff or payroll identities.
+- Lifecycle and balances: `backend/apps/hr/workflow.py` owns leave submission/review transitions and balance updates. `backend/apps/staff/services.py` records onboarding and selected staff changes in employment history. Keep future history writes in the staff service transaction boundary.
+- API: `backend/apps/hr/urls.py` exposes leave types, positions, contracts, discipline, documents, qualifications, work schedules, balances, employment history and performance reviews, plus approval queue, bulk workflow, analytics, workspace and reports. `views.py` and `serializers.py` enforce tenant-bound relationships and restrict sensitive salary fields.
+- Frontend: HR screens are registered through shared service and entity configuration in `frontend/src/services/moduleService.js` and `frontend/src/config/entityRegistryExtras.jsx`, with navigation in `schoolModules.js`. Follow existing school dashboard routing and shared form/list patterns.
+- Privacy limits: staff documents expose metadata through these CRUD surfaces; secure file upload/download access must continue to use the existing protected file pipeline. A document record must not be treated as proof that a file is safely accessible.
+
+### Database rollout and known baseline
+
+The new library migration depends on additive student and tenant migrations generated from model drift already present in those apps. Those migration files are included because they provide the state and tenant/campus fields needed by the new schema; review their operations before applying. A whole-project `makemigrations --check` also reported unrelated pre-existing migration drift in other apps. Do not create or apply unrelated schema changes as part of this module rollout. Run migration checks and inspect the generated plan against the target environment before deployment.
+
+### Verification performed
+
+- Django system check: passed (`manage.py check`).
+- Focused backend workflow/RBAC tests: passed (24 tests across HR workflows/RBAC and Library workflows/RBAC).
+- Frontend production build: passed. Vite reports the existing main bundle exceeds its 500 kB advisory threshold.
+- Targeted ESLint: 0 errors; existing unused-import warnings remain in touched shared files.
+- Database migration application/status: not verified because PostgreSQL at the configured local endpoint timed out. No schema or seed data was written to that database.
+
+### Safe continuation checklist
+
+1. Back up the target database and review `showmigrations`/`migrate --plan` in the intended environment.
+2. Apply the four relevant additive migration files in dependency order, after confirming the student and tenant drift changes are intended for that environment.
+3. Verify backfilled book copy counts and active-borrow links against physical inventory; correct accession labels before relying on scan-based workflows.
+4. Confirm subscription feature entitlements and role permissions for Library and HR in the target tenant; feature availability does not imply that every role has write access.
+5. Perform an administrator walkthrough for acquisition, copy issue/return, fine reconciliation, leave approval/balances, protected staff fields and audit history.
+6. Run the focused suites and frontend build after migrations, then run the project’s broader checks in CI.
 
 ## 1. Existing system assessment
 

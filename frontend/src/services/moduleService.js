@@ -782,11 +782,15 @@ export const attendanceSessionsHistoryService = {
   },
 };
 export const booksService = createCrudService('/library/books/');
-export const bookCopiesService = createCrudService('/library/copies/');
+export const bookCopiesService = {
+  ...createCrudService('/library/copies/'),
+  adjustStatus: (id, payload) => api.post(`/library/copies/${id}/adjust-status/`, payload).then((r) => unwrapData(r)),
+};
 export const bookCategoriesService = createCrudService('/library/categories/');
 export const bookLocationsService = createCrudService('/library/locations/');
 export const bookSuppliersService = createCrudService('/library/suppliers/');
 export const libraryAcquisitionsService = createCrudService('/library/acquisitions/');
+export const libraryAcquisitionLinesService = createCrudService('/library/acquisition-lines/');
 export const libraryReservationsService = {
   ...createCrudService('/library/reservations/'),
   fulfill: (id) => api.post(`/library/reservations/${id}/fulfill/`).then((r) => unwrapData(r)),
@@ -804,7 +808,7 @@ export const libraryPolicyService = {
 };
 export const borrowsService = {
   ...createCrudService('/library/borrows/'),
-  returnBook: (id) => api.post(`/library/borrows/${id}/return/`).then((r) => unwrapData(r)),
+  returnBook: (id, payload = {}) => api.post(`/library/borrows/${id}/return/`, payload).then((r) => unwrapData(r)),
   renew: (id) => api.post(`/library/borrows/${id}/renew/`).then((r) => unwrapData(r)),
   markLost: (id) => api.post(`/library/borrows/${id}/mark-lost/`).then((r) => unwrapData(r)),
 };

@@ -172,9 +172,20 @@ SCHOOL_MODULES: list[dict[str, Any]] = [
         ],
         "children": [
             {"feature_key": "library_management", "label": "Catalog", "path": "/school-admin/library", "icon": "FiBookOpen"},
+            {"feature_key": "book_categories", "label": "Categories", "path": "/school-admin/library/categories", "icon": "FiLayers"},
+            {"feature_key": "book_suppliers", "label": "Suppliers", "path": "/school-admin/library/suppliers", "icon": "FiTruck"},
+            # Copy inventory, physical locations, acquisitions, and the policy
+            # screen share the existing library_management entitlement.
+            {"feature_key": "library_management", "label": "Copy Inventory", "path": "/school-admin/library/copies", "icon": "FiArchive"},
+            {"feature_key": "library_management", "label": "Locations", "path": "/school-admin/library/locations", "icon": "FiMapPin"},
+            {"feature_key": "library_management", "label": "Acquisitions", "path": "/school-admin/library/acquisitions", "icon": "FiPackage"},
+            {"feature_key": "library_management", "label": "Circulation Policy", "path": "/school-admin/library/policy", "icon": "FiSettings"},
             {"feature_key": "borrowing", "label": "Borrowing", "path": "/school-admin/library/borrowing", "icon": "FiBook"},
             {"feature_key": "returns", "label": "Returns", "path": "/school-admin/library/returns", "icon": "FiRotateCcw"},
             {"feature_key": "reservations", "label": "Reservations", "path": "/school-admin/library/reservations", "icon": "FiBookmark"},
+            {"feature_key": "library_fines", "label": "Fines", "path": "/school-admin/library/fines", "icon": "FiDollarSign"},
+            {"feature_key": "librarian_workspace", "label": "Librarian Workspace", "path": "/school-admin/library/workspace", "icon": "FiGrid"},
+            {"feature_key": "library_reports", "label": "Library Reports", "path": "/school-admin/library/reports", "icon": "FiBarChart2"},
         ],
     },
     {
@@ -231,7 +242,7 @@ SCHOOL_MODULES: list[dict[str, Any]] = [
         "path": "/school-admin/hr",
         "sort_order": 10,
         "feature_keys": [
-            "hr_departments", "positions", "leave_types",
+            "staff_management", "hr_departments", "positions", "leave_types",
             "leave_requests", "performance_reviews", "hr_manager_workspace",
             "staff_contracts", "staff_discipline", "staff_qualifications",
             "staff_documents", "work_schedules", "hr_reports", "hr_analytics",
@@ -239,8 +250,17 @@ SCHOOL_MODULES: list[dict[str, Any]] = [
         "children": [
             {"feature_key": "staff_management", "label": "Staffs", "path": "/school-admin/hr/staffs", "icon": "FiBriefcase"},
             {"feature_key": "hr_departments", "label": "Departments", "path": "/school-admin/hr/departments", "icon": "FiLayers"},
+            {"feature_key": "positions", "label": "Positions", "path": "/school-admin/hr/positions", "icon": "FiBriefcase"},
+            {"feature_key": "leave_types", "label": "Leave Types", "path": "/school-admin/hr/leave-types", "icon": "FiSettings"},
             {"feature_key": "leave_requests", "label": "Leave Requests", "path": "/school-admin/hr/leave", "icon": "FiCalendar"},
             {"feature_key": "performance_reviews", "label": "Performance Reviews", "path": "/school-admin/hr/reviews", "icon": "FiStar"},
+            {"feature_key": "staff_contracts", "label": "Contracts", "path": "/school-admin/hr/contracts", "icon": "FiFileText"},
+            {"feature_key": "staff_discipline", "label": "Discipline", "path": "/school-admin/hr/discipline", "icon": "FiAlertCircle"},
+            {"feature_key": "staff_qualifications", "label": "Qualifications", "path": "/school-admin/hr/qualifications", "icon": "FiAward"},
+            {"feature_key": "staff_documents", "label": "Staff Documents", "path": "/school-admin/hr/documents", "icon": "FiFolder"},
+            {"feature_key": "work_schedules", "label": "Work Schedules", "path": "/school-admin/hr/work-schedules", "icon": "FiClock"},
+            {"feature_key": "hr_reports", "label": "HR Reports", "path": "/school-admin/hr/reports", "icon": "FiBarChart2"},
+            {"feature_key": "hr_analytics", "label": "HR Analytics", "path": "/school-admin/hr/analytics", "icon": "FiActivity"},
         ],
     },
     {

@@ -23,7 +23,7 @@ from apps.library.constants import (
     RESERVATION_FULFILLED,
     RESERVATION_PENDING,
 )
-from apps.library.models import Book, BookCopy, BookReservation, BorrowRecord, LibraryFine, LibraryPolicy
+from apps.library.models import Book, BookCopy, BookCopyEvent, BookReservation, BorrowRecord, LibraryFine, LibraryPolicy
 
 
 class LibraryWorkflowError(Exception):
@@ -174,6 +174,7 @@ def return_book(
     borrow_record: BorrowRecord,
     user,
     returned_date: date | None = None,
+    condition: str = "good",
     create_fine: bool = True,
 ) -> BorrowRecord:
     borrow_record = BorrowRecord.objects.select_for_update().select_related("book", "copy").get(pk=borrow_record.pk)
@@ -191,12 +192,30 @@ def return_book(
         "status", "returned_date", "fine_amount", "updated_by", "updated_at",
     ])
 
-    if borrow_record.copy_id and borrow_record.copy.status == "borrowed":
-        borrow_record.copy.status = "available"
-        borrow_record.copy.condition = "good"
-        borrow_record.copy.updated_by = user
-        borrow_record.copy.save(update_fields=["status", "condition", "updated_by", "updated_at"])
-    _adjust_available_copies(borrow_record.book, 1)
+    available_delta = 1
+    if borrow_record.copy_id:
+        copy = BookCopy.objects.select_for_update().get(pk=borrow_record.copy_id)
+        if copy.status == "borrowed":
+            if condition not in dict(BookCopy.CONDITION_CHOICES):
+                raise LibraryWorkflowError("Choose a valid returned copy condition.", code="invalid_condition")
+            copy.condition = condition
+            copy.status = "damaged" if condition == "damaged" else "available"
+            copy.updated_by = user
+            copy.save(update_fields=["status", "condition", "updated_by", "updated_at"])
+            BookCopyEvent.objects.create(
+                tenant=borrow_record.tenant,
+                copy=copy,
+                previous_status="borrowed",
+                new_status=copy.status,
+                reason=f"Returned and assessed as {condition}.",
+                created_by=user,
+                updated_by=user,
+            )
+            if copy.status == "damaged":
+                available_delta = 0
+        else:
+            raise LibraryWorkflowError("The copy inventory status does not match this active loan; reconcile the copy before returning it.", code="copy_state_conflict")
+    _adjust_available_copies(borrow_record.book, available_delta)
 
     if create_fine and fine_amount > 0:
         LibraryFine.objects.create(

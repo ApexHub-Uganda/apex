@@ -3,6 +3,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -45,6 +46,8 @@ class LibraryPolicyView(APIView):
         return super().get_permissions() + [RequiresFeature("library_management")()]
 
     def get(self, request):
+        if request.user.tenant_id is None:
+            raise PermissionDenied("A school account is required to access library policy.")
         policy, _ = LibraryPolicy.objects.get_or_create(tenant=request.user.tenant)
         return Response({"success": True, "data": LibraryPolicySerializer(policy, context={"request": request}).data})
 
@@ -55,6 +58,8 @@ class LibraryPolicyView(APIView):
         return self._save(request, partial=False)
 
     def _save(self, request, *, partial):
+        if request.user.tenant_id is None:
+            raise PermissionDenied("A school account is required to access library policy.")
         policy, _ = LibraryPolicy.objects.get_or_create(tenant=request.user.tenant)
         serializer = LibraryPolicySerializer(policy, data=request.data, partial=partial, context={"request": request})
         serializer.is_valid(raise_exception=True)
@@ -209,7 +214,7 @@ class BorrowRecordViewSet(BaseModelViewSet):
     def return_book(self, request, pk=None):
         record = self.get_object()
         try:
-            result = return_book(borrow_record=record, user=request.user)
+            result = return_book(borrow_record=record, user=request.user, condition=request.data.get("condition", "good"))
         except LibraryWorkflowError as exc:
             return _workflow_error(exc)
         return Response({"success": True, "data": self.get_serializer(result).data})
@@ -224,17 +229,28 @@ class BorrowRecordViewSet(BaseModelViewSet):
         return Response({"success": True, "data": self.get_serializer(result).data})
 
     @action(detail=True, methods=["post"], url_path="mark-lost")
+    @transaction.atomic
     def mark_lost(self, request, pk=None):
-        record = self.get_object()
+        record = BorrowRecord.objects.select_for_update().select_related("copy", "book").get(pk=self.get_object().pk)
         if record.status not in {"borrowed", "overdue"}:
             return Response({"success": False, "detail": "Only an active loan can be marked lost."}, status=400)
         record.status = "lost"
         record.updated_by = request.user
         record.save(update_fields=["status", "updated_by", "updated_at"])
         if record.copy_id:
+            previous_copy_status = record.copy.status
             record.copy.status = "lost"
             record.copy.updated_by = request.user
             record.copy.save(update_fields=["status", "updated_by", "updated_at"])
+            BookCopyEvent.objects.create(
+                tenant=record.tenant,
+                copy=record.copy,
+                previous_status=previous_copy_status,
+                new_status="lost",
+                reason="Marked lost through the active loan workflow.",
+                created_by=request.user,
+                updated_by=request.user,
+            )
         return Response({"success": True, "data": self.get_serializer(record).data})
 
 

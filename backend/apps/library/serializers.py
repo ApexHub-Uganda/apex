@@ -37,6 +37,9 @@ class BookSerializer(TenantValidatedSerializer):
 
 
 class BookCopySerializer(TenantValidatedSerializer):
+    book_title = serializers.CharField(source="book.title", read_only=True)
+    location_name = serializers.CharField(source="location.name", read_only=True, default="")
+
     class Meta:
         model = BookCopy
         fields = "__all__"
