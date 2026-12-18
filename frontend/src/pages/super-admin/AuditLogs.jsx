@@ -7,6 +7,7 @@ import Modal from '../../components/Modal';
 import StatusBadge from '../../components/StatusBadge';
 import { auditLogsService } from '../../services/moduleService';
 import { extractApiError, notify } from '../../utils/notify';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 
 const EMPTY_FILTERS = {
   created_after: '',
@@ -50,18 +51,20 @@ export function AuditLogs() {
   const [selectedLog, setSelectedLog] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [exportingId, setExportingId] = useState(null);
+  const debouncedSearch = useDebouncedValue(filters.search.trim());
 
   const queryParams = useMemo(() => {
     const params = { page_size: 100, ordering: '-created_at' };
     Object.entries(filters).forEach(([key, value]) => {
-      if (value) params[key] = value;
+      if (key !== 'search' && value) params[key] = value;
     });
+    if (debouncedSearch) params.search = debouncedSearch;
     return params;
-  }, [filters]);
+  }, [filters, debouncedSearch]);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['audit-logs', queryParams],
-    queryFn: () => auditLogsService.list(queryParams),
+    queryFn: ({ signal }) => auditLogsService.list(queryParams, { signal }),
   });
 
   const { data: filterOptions } = useQuery({

@@ -324,6 +324,65 @@ class TestRolePermissions:
         assert classes["can_read"] is True
         assert classes["can_write"] is False
 
+    def test_dual_role_permissions_follow_only_the_active_role(self, premium_tenant, premium_teacher):
+        """Switching roles must replace the permission context, never merge it."""
+        from apps.accounts.dual_roles import grant_roles, switch_role
+        from apps.tenants.role_permissions import user_can_access_feature
+
+        grant_roles(user=premium_teacher, roles=[UserRole.PARENT])
+        save_role_permissions(premium_tenant, [
+            {
+                "role": UserRole.TEACHER,
+                "module_key": "academics",
+                "can_read": True,
+                "can_write": True,
+            },
+            {
+                "role": UserRole.TEACHER,
+                "feature_key": "classes",
+                "can_read": True,
+                "can_write": True,
+            },
+            {
+                "role": UserRole.PARENT,
+                "module_key": "academics",
+                "can_read": False,
+                "can_write": False,
+            },
+            {
+                "role": UserRole.PARENT,
+                "feature_key": "classes",
+                "can_read": False,
+                "can_write": False,
+            },
+        ])
+
+        assert user_can_access_feature(premium_tenant, premium_teacher, "classes", require_write=True)
+        switch_role(user=premium_teacher, role=UserRole.PARENT)
+        premium_teacher.refresh_from_db()
+        assert premium_teacher.role == UserRole.PARENT
+        assert not user_can_access_feature(premium_tenant, premium_teacher, "classes")
+        assert not user_can_access_feature(premium_tenant, premium_teacher, "classes", require_write=True)
+
+        client = APIClient()
+        client.force_authenticate(user=premium_teacher)
+        parent_context = client.get("/api/v1/tenants/context/").json()["data"]
+        assert parent_context["user_role"] == UserRole.PARENT
+        assert parent_context["feature_permissions"]["classes"] == {
+            "can_read": False,
+            "can_write": False,
+        }
+
+        switch_role(user=premium_teacher, role=UserRole.TEACHER)
+        premium_teacher.refresh_from_db()
+        assert user_can_access_feature(premium_tenant, premium_teacher, "classes", require_write=True)
+        teacher_context = client.get("/api/v1/tenants/context/").json()["data"]
+        assert teacher_context["user_role"] == UserRole.TEACHER
+        assert teacher_context["feature_permissions"]["classes"] == {
+            "can_read": True,
+            "can_write": True,
+        }
+
     def test_granular_teacher_quick_actions_use_readable_hub_child(self, premium_tenant, premium_teacher):
         from apps.tenants.role_dashboards import filter_quick_actions, get_role_profile
 

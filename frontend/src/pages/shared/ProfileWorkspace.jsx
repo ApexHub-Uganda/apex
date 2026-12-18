@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Swal from 'sweetalert2';
 import {
   FiCamera, FiFileText, FiLock, FiMail, FiPhone, FiPrinter, FiSave, FiShield, FiTrash2, FiUser, FiBriefcase, FiUsers,
 } from 'react-icons/fi';
@@ -143,7 +144,6 @@ export function ProfileWorkspace() {
   });
 
   const handleGetHeadedPaper = async () => {
-    const Swal = (await import('sweetalert2')).default;
     const result = await Swal.fire({
       title: 'Get headed paper',
       html: `

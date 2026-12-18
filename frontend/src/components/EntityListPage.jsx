@@ -28,6 +28,13 @@ import {
   supportTicketsService,
   eventsService,
   booksService,
+  bookCategoriesService,
+  bookLocationsService,
+  bookSuppliersService,
+  libraryAcquisitionsService,
+  leaveTypesService,
+  hrPositionsService,
+  departmentsService,
   academicYearsService,
   feePaymentsService,
   financialAccountsService,
@@ -105,6 +112,27 @@ const OPTION_LOADERS = {
   books: () => booksService.list().then((rows) => rows.map((b) => ({
     value: b.id, label: b.title,
   }))),
+  book_categories: () => bookCategoriesService.list({ page_size: 500 }).then((rows) => rows.map((c) => ({
+    value: c.id, label: c.name,
+  }))),
+  book_locations: () => bookLocationsService.list({ page_size: 500 }).then((rows) => rows.map((l) => ({
+    value: l.id, label: l.name,
+  }))),
+  book_suppliers: () => bookSuppliersService.list({ page_size: 500 }).then((rows) => rows.map((s) => ({
+    value: s.id, label: s.name,
+  }))),
+  acquisitions: () => libraryAcquisitionsService.list({ page_size: 500 }).then((rows) => rows.map((a) => ({
+    value: a.id, label: a.reference || `${a.source} — ${a.received_date}`,
+  }))),
+  leave_types: () => leaveTypesService.list({ page_size: 500 }).then((rows) => rows.map((t) => ({
+    value: t.id, label: t.name,
+  }))),
+  positions: () => hrPositionsService.list({ page_size: 500 }).then((rows) => rows.map((p) => ({
+    value: p.id, label: p.title,
+  }))),
+  departments: () => departmentsService.list({ page_size: 500 }).then((rows) => rows.map((d) => ({
+    value: d.id, label: d.name,
+  }))),
 };
 
 function formatCell(col, row, optionLookups = {}) {
@@ -174,6 +202,7 @@ export function EntityListPage({
   const canEditRecords = isPeriodSingleton
     ? canMutatePeriods
     : (canManage || isSchoolAdmin);
+  const canEditRows = canEditRecords && config.allowEdit !== false;
   const isReadOnlyViewer = !canEditRecords;
   // Only hide the table for pure read-only viewers while a period is locked.
   // Managers always see the full list with Edit / End / Delete / status actions.
@@ -240,7 +269,12 @@ export function EntityListPage({
       return;
     }
 
-    if (!actionDef.skipConfirm) {
+    let promptedPayload = null;
+    if (actionDef.prompt) {
+      const promptResult = await alert.prompt(actionDef.prompt);
+      if (!promptResult.isConfirmed) return;
+      promptedPayload = { [actionDef.prompt.field || 'value']: promptResult.value };
+    } else if (!actionDef.skipConfirm) {
       const label = row.title || row.subject || row.name || actionDef.label;
       const confirmResult = await alert.confirm(
         actionDef.confirm || {
@@ -257,9 +291,12 @@ export function EntityListPage({
 
     setActionLoadingId(`${row.id}-${actionDef.key}`);
     try {
-      const payload = typeof actionDef.payload === 'function'
+      const configuredPayload = typeof actionDef.payload === 'function'
         ? actionDef.payload(row)
         : actionDef.payload;
+      const payload = promptedPayload
+        ? { ...(configuredPayload || {}), ...promptedPayload }
+        : configuredPayload;
       const result = await serviceAction(row.id, payload);
       const warnings = result?.warnings || result?.data?.warnings;
       if (warnings?.length) {
@@ -405,14 +442,14 @@ export function EntityListPage({
                   : (actionDef.showLabel !== false ? actionDef.label : <FiSend size={14} />)}
               </button>
             ))}
-          <button
+          {config.allowEdit !== false && <button
             type="button"
             className="btn btn-sm btn-outline-primary"
             onClick={(e) => { e.stopPropagation(); openEdit(row); }}
             title="Edit"
           >
             <FiEdit2 size={14} />
-          </button>
+          </button>}
           {config.deletable !== false && config.service?.delete && (
             <button
               type="button"
@@ -651,7 +688,7 @@ export function EntityListPage({
             scrollable={isPeriodSingleton || columns.length >= 8}
             searchPlaceholder={`Search ${title.toLowerCase()} by name, code, student, reference…`}
             searchKeys={config.searchKeys || null}
-            onRowClick={canEditRecords ? openEdit : undefined}
+            onRowClick={canEditRows ? openEdit : undefined}
             emptyState={(
               <ModuleEmptyState
                 title={

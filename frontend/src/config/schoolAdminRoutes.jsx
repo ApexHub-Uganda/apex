@@ -3,6 +3,7 @@ import ModuleHub from '../pages/school-admin/ModuleHub';
 import SubModulePage from '../pages/school-admin/SubModulePage';
 import FeatureGate from '../components/FeatureGate';
 import ModuleHubGate from '../components/ModuleHubGate';
+import LibrarySubmodule from '../pages/school-admin/LibrarySubmodule';
 import { SCHOOL_MODULES } from './schoolModules';
 
 const Gated = ({ featureKey, children }) => (
@@ -35,6 +36,7 @@ const DEDICATED_SEGMENTS = new Set([
   'core/user-accounts', 'core/campuses',
   'academics/timetable/wizard',
   'academics/promotion', 'academics/report-cards', 'academics/dos-ops',
+  'library/copies', 'library/locations', 'library/acquisitions', 'library/policy',
 ]);
 
 /** Modules that use ModuleHub as their landing page. */
@@ -63,7 +65,22 @@ export function renderModuleHubRoutes() {
 }
 
 export function renderChildSubRoutes() {
-  const routes = [];
+  const routes = [
+    ['library/copies', 'library_copy_inventory'],
+    ['library/locations', 'library_locations'],
+    ['library/acquisitions', 'library_acquisitions'],
+    ['library/policy', 'library_policy'],
+  ].map(([path, configKey]) => (
+    <Route
+      key={`library-${configKey}`}
+      path={path}
+      element={(
+        <Gated featureKey="library_management">
+          <LibrarySubmodule configKey={configKey} />
+        </Gated>
+      )}
+    />
+  ));
   const seen = new Set();
 
   SCHOOL_MODULES.forEach((mod) => {

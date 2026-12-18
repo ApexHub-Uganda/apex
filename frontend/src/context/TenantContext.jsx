@@ -4,6 +4,7 @@ import { tenantService } from '../services/tenantService';
 import { useAuthContext } from './AuthContext';
 import { CORE_FEATURE_KEYS, buildFallbackModuleMenu } from '../config/navigation';
 import { getModuleKeyForFeature } from '../config/schoolModules';
+import { normalizeRole } from '../config/schoolRoles';
 
 const TenantContext = createContext(null);
 
@@ -77,23 +78,21 @@ const normalizeTenant = (raw) => {
 };
 
 export function TenantProvider({ children }) {
-  const { isSchoolPortalUser, isAuthenticated, user, isSchoolAdmin } = useAuthContext();
+  const { isSchoolPortalUser, isAuthenticated, user, isSchoolAdmin, effectiveRole } = useAuthContext();
   const shouldLoadTenant = isAuthenticated && isSchoolPortalUser;
 
   const tenantId = user?.tenant || user?.tenant_id;
   const planSlug = user?.tenant_plan_slug;
-  const userRole = user?.effective_role || user?.role;
+  const userRole = effectiveRole;
 
   const { data, isPending, isFetching, isError, refetch } = useQuery({
     queryKey: ['tenant', 'context', user?.id, tenantId, planSlug, userRole],
     queryFn: () => tenantService.getSchoolContext(user),
     enabled: shouldLoadTenant && !!user,
     retry: 2,
-    staleTime: 0,
+    staleTime: 30_000,
     gcTime: 5 * 60 * 1000,
-    refetchOnMount: 'always',
     refetchOnWindowFocus: true,
-    refetchInterval: 30 * 1000,
   });
 
   const tenant = useMemo(() => {
@@ -117,18 +116,23 @@ export function TenantProvider({ children }) {
   const isPartial = Boolean(tenant?._partial || tenant?._source === 'api_unreachable');
   const isReady = !shouldLoadTenant || !!tenant;
   const contextError = tenant?._error || (isError ? 'Failed to load school plan from server.' : null);
+  const tenantRoleMatches = !tenant?.user_role
+    || normalizeRole(tenant.user_role) === effectiveRole;
+  const activeSchoolAdmin = isSchoolAdmin && tenantRoleMatches;
+  const roleScopedContext = tenantRoleMatches;
 
   const modulePermissions = useMemo(
-    () => tenant?.module_permissions || user?.module_permissions || {},
-    [tenant?.module_permissions, user?.module_permissions],
+    () => (roleScopedContext ? (tenant?.module_permissions || user?.module_permissions || {}) : {}),
+    [roleScopedContext, tenant?.module_permissions, user?.module_permissions],
   );
 
   const featurePermissions = useMemo(
-    () => tenant?.feature_permissions || {},
-    [tenant?.feature_permissions],
+    () => (roleScopedContext ? (tenant?.feature_permissions || {}) : {}),
+    [roleScopedContext, tenant?.feature_permissions],
   );
 
   const moduleMenu = useMemo(() => {
+    if (!roleScopedContext) return [];
     const fromApi = tenant?.module_menu || [];
     if (fromApi.length > 0) return fromApi;
     const keys = tenant?.enabled_feature_keys || [];
@@ -136,24 +140,24 @@ export function TenantProvider({ children }) {
       return buildFallbackModuleMenu(keys);
     }
     return [];
-  }, [tenant?.module_menu, tenant?.enabled_feature_keys]);
+  }, [roleScopedContext, tenant?.module_menu, tenant?.enabled_feature_keys]);
 
   useEffect(() => () => resetTenantTheme(), []);
 
   const canAccessModule = useCallback(
     (moduleKey, requireWrite = false) => {
       if (!moduleKey) return true;
-      if (isSchoolAdmin) return !isSuspended;
+      if (activeSchoolAdmin) return !isSuspended;
       const perms = modulePermissions[moduleKey];
       if (!perms) return false;
       return requireWrite ? Boolean(perms.can_write) : Boolean(perms.can_read);
     },
-    [modulePermissions, isSchoolAdmin, isSuspended],
+    [modulePermissions, activeSchoolAdmin, isSuspended],
   );
 
   const permissionTokens = useMemo(
-    () => tenant?.permissions || [],
-    [tenant?.permissions],
+    () => (roleScopedContext ? (tenant?.permissions || []) : []),
+    [roleScopedContext, tenant?.permissions],
   );
 
   const resolveFeatureKey = useCallback((featureKey) => (
@@ -165,7 +169,7 @@ export function TenantProvider({ children }) {
       if (!featureKey) return true;
       featureKey = resolveFeatureKey(featureKey);
       if (isSuspended) return false;
-      if (isSchoolAdmin) return true;
+      if (activeSchoolAdmin) return true;
       if (CORE_FEATURE_KEYS.includes(featureKey) && featureKey === 'dashboard_analytics') {
         return true;
       }
@@ -205,7 +209,7 @@ export function TenantProvider({ children }) {
     },
     [
       featurePermissions,
-      isSchoolAdmin,
+      activeSchoolAdmin,
       isSuspended,
       canAccessModule,
       moduleMenu,
@@ -220,11 +224,11 @@ export function TenantProvider({ children }) {
       featureKey = resolveFeatureKey(featureKey);
       if (isSuspended) return false;
       if (CORE_FEATURE_KEYS.includes(featureKey)) {
-        return isSchoolAdmin || featureKey === 'dashboard_analytics';
+        return activeSchoolAdmin || featureKey === 'dashboard_analytics';
       }
       if (!tenant) return false;
 
-      if (!isSchoolAdmin && !canAccessFeature(featureKey, false)) {
+      if (!activeSchoolAdmin && !canAccessFeature(featureKey, false)) {
         return false;
       }
 
@@ -232,7 +236,7 @@ export function TenantProvider({ children }) {
       if (keys.includes(featureKey)) return true;
       return tenant.feature_flags?.[featureKey] === true;
     },
-    [tenant, isSchoolAdmin, isSuspended, canAccessFeature, resolveFeatureKey],
+    [tenant, activeSchoolAdmin, isSuspended, canAccessFeature, resolveFeatureKey],
   );
 
   const canWriteFeature = useCallback(
@@ -261,11 +265,13 @@ export function TenantProvider({ children }) {
         modulePermissions,
         featurePermissions,
         canAccessFeature,
-        permissions: tenant?.permissions || user?.permissions || [],
+        permissions: roleScopedContext
+          ? (tenant?.permissions || user?.permissions || [])
+          : [],
         roleProfile: tenant?.role_profile || null,
         dashboardWidgets: tenant?.dashboard_widgets || [],
         subscription: tenant?.subscription || null,
-        isSchoolAdmin: tenant?.is_school_admin ?? isSchoolAdmin,
+        isSchoolAdmin: activeSchoolAdmin,
       }}
     >
       {children}

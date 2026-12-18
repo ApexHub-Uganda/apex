@@ -19,7 +19,9 @@ from apps.accounts.serializers import (
     CustomTokenRefreshSerializer,
     LoginHistorySerializer,
     PasswordResetConfirmSerializer,
+    PasswordResetCompleteSerializer,
     PasswordResetRequestSerializer,
+    PasswordResetVerifySerializer,
     UserCreateSerializer,
     UserDeviceSerializer,
     UserSerializer,
@@ -93,6 +95,37 @@ class PasswordResetConfirmView(generics.GenericAPIView):
         ser = self.get_serializer(data=request.data)
         ser.is_valid(raise_exception=True)
         ser.save()
+        return Response({
+            "success": True,
+            "message": "Your password has been reset. You can sign in with your new password.",
+        })
+
+
+class PasswordResetVerifyView(generics.GenericAPIView):
+    serializer_class = PasswordResetVerifySerializer
+    permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        grant = serializer.save()
+        return Response({
+            "success": True,
+            "message": "Your email is verified. Create a new password to finish resetting your account.",
+            "data": grant,
+        })
+
+
+class PasswordResetCompleteView(generics.GenericAPIView):
+    serializer_class = PasswordResetCompleteSerializer
+    permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         return Response({
             "success": True,
             "message": "Your password has been reset. You can sign in with your new password.",

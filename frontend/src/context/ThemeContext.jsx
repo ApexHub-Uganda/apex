@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { readFunctionalPreference, writeFunctionalPreference } from '../utils/consentStorage';
 
 const ThemeContext = createContext(null);
 
@@ -6,12 +7,12 @@ const THEME_KEY = 'apex_theme';
 
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(() => {
-    return localStorage.getItem(THEME_KEY) || 'light';
+    return readFunctionalPreference(THEME_KEY) || 'light';
   });
 
   const setTheme = useCallback((newTheme) => {
     setThemeState(newTheme);
-    localStorage.setItem(THEME_KEY, newTheme);
+    writeFunctionalPreference(THEME_KEY, newTheme);
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -20,6 +21,16 @@ export function ThemeProvider({ children }) {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const persistCurrentPreference = (event) => {
+      if (event.detail?.categories?.functional) {
+        writeFunctionalPreference(THEME_KEY, theme);
+      }
+    };
+    window.addEventListener('apex:consent-changed', persistCurrentPreference);
+    return () => window.removeEventListener('apex:consent-changed', persistCurrentPreference);
   }, [theme]);
 
   return (

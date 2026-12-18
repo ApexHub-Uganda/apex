@@ -8,6 +8,7 @@ import { getRoleLabel } from '../../config/schoolRoles';
 import { alert, extractApiError, notify } from '../../utils/notify';
 import { ApexLoader } from '../../components/ApexLoader';
 import { useAuth } from '../../hooks/useAuth';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 
 /**
  * School admin: grant dual portal roles to a single user (e.g. teacher + parent).
@@ -17,7 +18,7 @@ export function DualRolesSettings() {
   const { isSchoolAdmin, isSuperAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search.trim());
   const [selectedUserId, setSelectedUserId] = useState('');
   const [selectedUserCache, setSelectedUserCache] = useState(null);
   const [selectedRoles, setSelectedRoles] = useState([]);
@@ -25,13 +26,6 @@ export function DualRolesSettings() {
   const roleStateEpoch = useRef(0);
 
   const canManage = Boolean(isSchoolAdmin || isSuperAdmin);
-
-  useEffect(() => {
-    const handle = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-    }, 280);
-    return () => window.clearTimeout(handle);
-  }, [search]);
 
   const { data: roleOptions = [], isLoading: rolesLoading } = useQuery({
     queryKey: ['dual-roles', 'options'],
@@ -42,7 +36,10 @@ export function DualRolesSettings() {
 
   const { data: candidatesPayload, isLoading: candidatesLoading, isFetching } = useQuery({
     queryKey: ['dual-roles', 'candidates', debouncedSearch],
-    queryFn: () => dualRolesService.candidates({ q: debouncedSearch || undefined }),
+    queryFn: ({ signal }) => dualRolesService.candidates(
+      { q: debouncedSearch || undefined },
+      { signal },
+    ),
     enabled: canManage,
     staleTime: 0,
     // Do not keep previous list forever — stale roles caused "revoke twice" UX

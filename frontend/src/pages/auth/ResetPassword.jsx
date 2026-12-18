@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
-import { FiLock, FiArrowLeft, FiRefreshCw } from 'react-icons/fi';
+import { FiArrowLeft, FiRefreshCw } from 'react-icons/fi';
+import { ApexLoader } from '../../components/ApexLoader';
 import { authService } from '../../services/authService';
 import { extractApiError, notify } from '../../utils/notify';
 
 const OTP_LENGTH = 6;
+export const PASSWORD_RESET_EMAIL_KEY = 'apex_password_reset_email';
+export const PASSWORD_RESET_GRANT_KEY = 'apex_password_reset_grant';
 
 function OtpInput({ value, onChange, disabled = false }) {
   const inputsRef = useRef([]);
@@ -78,16 +80,16 @@ function OtpInput({ value, onChange, disabled = false }) {
 export function ResetPassword() {
   const navigate = useNavigate();
   const location = useLocation();
-  const email = location.state?.email || '';
+  const email = location.state?.email || sessionStorage.getItem(PASSWORD_RESET_EMAIL_KEY) || '';
   const expiresInMinutes = location.state?.expiresInMinutes ?? 10;
 
   const [otp, setOtp] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-
-  const { register, handleSubmit, watch, formState: { errors } } = useForm();
-  const password = watch('password');
+  const [error, setError] = useState('');
+  const attemptedCodeRef = useRef('');
+  const verifyingRef = useRef(false);
 
   useEffect(() => {
     if (!email) {
@@ -105,11 +107,13 @@ export function ResetPassword() {
   }, [cooldown]);
 
   const handleResend = async () => {
-    if (!email || resending || cooldown > 0) return;
+    if (!email || resending || verifying || cooldown > 0) return;
     setResending(true);
+    setError('');
     try {
       const result = await authService.requestPasswordResetOtp(email);
       setOtp('');
+      attemptedCodeRef.current = '';
       setCooldown(result?.data?.resend_cooldown_seconds ?? 60);
       notify.success(result?.message || 'A new verification code has been sent.');
     } catch (err) {
@@ -119,26 +123,45 @@ export function ResetPassword() {
     }
   };
 
-  const onSubmit = async (data) => {
-    if (otp.length !== OTP_LENGTH) {
-      notify.warning('Enter the complete 6-digit verification code.');
-      return;
-    }
-    setLoading(true);
+  const verifyCode = useCallback(async (code) => {
+    if (!email || code.length !== OTP_LENGTH || verifyingRef.current || attemptedCodeRef.current === code) return;
+    attemptedCodeRef.current = code;
+    verifyingRef.current = true;
+    setVerifying(true);
+    setError('');
     try {
-      const result = await authService.confirmPasswordReset({
+      const result = await authService.verifyPasswordResetOtp({
         email,
-        otp,
-        newPassword: data.password,
+        otp: code,
       });
-      navigate('/login', {
-        state: { message: result?.message || 'Password reset successful. You can sign in now.' },
+      if (!result?.reset_token) throw new Error('Verification succeeded but the secure reset authorization was missing. Request a new code.');
+      sessionStorage.setItem(PASSWORD_RESET_GRANT_KEY, result.reset_token);
+      sessionStorage.setItem(PASSWORD_RESET_EMAIL_KEY, email);
+      navigate('/reset-password/new', {
+        replace: true,
+        state: { email, expiresInMinutes: result.expires_in_minutes ?? 10 },
       });
     } catch (err) {
-      notify.error(extractApiError(err, 'Unable to reset password.'));
+      setError(extractApiError(err, 'Unable to verify the code. Please try again.'));
     } finally {
-      setLoading(false);
+      verifyingRef.current = false;
+      setVerifying(false);
     }
+  }, [email, navigate]);
+
+  useEffect(() => {
+    if (otp.length === OTP_LENGTH) verifyCode(otp);
+  }, [otp, verifyCode]);
+
+  const handleOtpChange = (value) => {
+    setOtp(value);
+    setError('');
+    if (value.length < OTP_LENGTH) attemptedCodeRef.current = '';
+  };
+
+  const retryVerification = () => {
+    attemptedCodeRef.current = '';
+    verifyCode(otp);
   };
 
   if (!email) return null;
@@ -155,70 +178,42 @@ export function ResetPassword() {
       </p>
       <p className="text-muted mb-4 small">The code expires in {expiresInMinutes} minutes.</p>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <div>
         <div className="mb-4">
-          <label className="form-label small fw-medium">Verification code</label>
-          <OtpInput value={otp} onChange={setOtp} disabled={loading || resending} />
-          <div className="d-flex justify-content-between align-items-center mt-2">
-            <span className="small text-muted">Check your inbox and spam folder.</span>
-            <button
-              type="button"
-              className="btn btn-link btn-sm p-0 text-decoration-none"
-              onClick={handleResend}
-              disabled={resending || loading || cooldown > 0}
-            >
-              <FiRefreshCw size={13} className="me-1" />
-              {resending
-                ? 'Sending…'
-                : cooldown > 0
-                  ? `Resend in ${cooldown}s`
-                  : 'Resend code'}
-            </button>
-          </div>
-        </div>
-
-        <div className="mb-3">
-          <label className="form-label small fw-medium">New password</label>
-          <div className="position-relative">
-            <FiLock
-              className="position-absolute text-muted"
-              style={{ left: 12, top: '50%', transform: 'translateY(-50%)' }}
-            />
-            <input
-              type="password"
-              autoComplete="new-password"
-              className={`form-control ps-5${errors.password ? ' is-invalid' : ''}`}
-              disabled={loading}
-              {...register('password', {
-                required: 'Password is required.',
-                minLength: { value: 8, message: 'Use at least 8 characters.' },
-              })}
-            />
-            {errors.password && <div className="invalid-feedback">{errors.password.message}</div>}
-          </div>
-        </div>
-
-        <div className="mb-4">
-          <label className="form-label small fw-medium">Confirm password</label>
-          <input
-            type="password"
-            autoComplete="new-password"
-            className={`form-control${errors.confirm_password ? ' is-invalid' : ''}`}
-            disabled={loading}
-            {...register('confirm_password', {
-              required: 'Please confirm your password.',
-              validate: (value) => value === password || 'Passwords do not match.',
-            })}
-          />
-          {errors.confirm_password && (
-            <div className="invalid-feedback">{errors.confirm_password.message}</div>
+          {verifying ? (
+            <div className="d-flex justify-content-center align-items-center py-3" role="status" aria-label="Verifying code">
+              <ApexLoader size="sm" showDots={false} />
+            </div>
+          ) : (
+            <>
+              <label className="form-label small fw-medium">Verification code</label>
+              <OtpInput value={otp} onChange={handleOtpChange} disabled={resending} />
+              {error && <div className="alert alert-danger py-2 mt-3 mb-0" role="alert">{error}</div>}
+              <div className="d-flex justify-content-between align-items-center mt-2">
+                <span className="small text-muted">Check your inbox and spam folder.</span>
+                <button
+                  type="button"
+                  className="btn btn-link btn-sm p-0 text-decoration-none"
+                  onClick={handleResend}
+                  disabled={resending || cooldown > 0}
+                >
+                  <FiRefreshCw size={13} className="me-1" />
+                  {resending
+                    ? 'Sending…'
+                    : cooldown > 0
+                      ? `Resend in ${cooldown}s`
+                      : 'Resend code'}
+                </button>
+              </div>
+            </>
           )}
         </div>
-
-        <button type="submit" className="btn btn-primary w-100 py-2" disabled={loading}>
-          {loading ? 'Updating password…' : 'Reset password'}
-        </button>
-      </form>
+        {!verifying && error && otp.length === OTP_LENGTH && (
+          <button type="button" className="btn btn-outline-primary btn-sm" onClick={retryVerification} disabled={verifying || resending}>
+            Try verification again
+          </button>
+        )}
+      </div>
 
       <div className="text-center mt-4">
         <Link to="/login" className="small">Back to login</Link>

@@ -25,6 +25,10 @@ Central index for integrating, extending, and operating Apex Hub.
 | Platform broadcasts (email / SMS / WhatsApp) | [BROADCAST_INTEGRATIONS.md](BROADCAST_INTEGRATIONS.md) |
 | Email service (SMTP, school messaging, customization) | [EMAIL_SERVICE.md](EMAIL_SERVICE.md) |
 | Messaging provider adapters (code-level) | [../backend/apps/platform/services/providers/README.md](../backend/apps/platform/services/providers/README.md) |
+| Staff sign-in schedules and live location privacy | [STAFF_SIGN_IN.md](STAFF_SIGN_IN.md) |
+| Privacy data inventory and preliminary DPIA | [PRIVACY_DATA_INVENTORY_AND_DPIA.md](PRIVACY_DATA_INVENTORY_AND_DPIA.md) |
+| Privacy compliance gaps and remediation | [PRIVACY_COMPLIANCE_GAP_REPORT.md](PRIVACY_COMPLIANCE_GAP_REPORT.md) |
+| Privacy regulatory research | [PRIVACY_REGULATORY_RESEARCH.md](PRIVACY_REGULATORY_RESEARCH.md) |
 
 ## Recommended reading order
 

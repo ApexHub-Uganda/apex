@@ -7,6 +7,8 @@ import {
   LineElement, Filler, Tooltip,
 } from 'chart.js';
 import heroImage from '../../assets/landing/hero-learner.jpg';
+import heroImage960 from '../../assets/landing/hero-learner-960.webp';
+import heroImage1600 from '../../assets/landing/hero-learner-1600.webp';
 import { TRUST_BADGES } from '../../pages/landing/landingData';
 import { useLandingMarketing } from '../../context/LandingMarketingContext';
 
@@ -53,19 +55,27 @@ export function LandingHero() {
   return (
     <section id="home" className="lp-hero lp-hero--light" aria-labelledby="hero-heading">
       <div className="lp-hero-bg" aria-hidden>
-        <img
-          src={heroImage}
-          alt={HERO_IMAGE_ALT}
-          className="lp-hero-image"
-          loading="eager"
-          fetchPriority="high"
-          onError={(e) => {
-            if (e.currentTarget.dataset.fallbackApplied !== 'true') {
-              e.currentTarget.dataset.fallbackApplied = 'true';
-              e.currentTarget.src = HERO_IMAGE_FALLBACK;
-            }
-          }}
-        />
+        <picture>
+          <source
+            type="image/webp"
+            srcSet={`${heroImage960} 960w, ${heroImage1600} 1600w`}
+            sizes="100vw"
+          />
+          <img
+            src={heroImage}
+            alt={HERO_IMAGE_ALT}
+            className="lp-hero-image"
+            loading="eager"
+            fetchPriority="high"
+            onError={(e) => {
+              if (e.currentTarget.dataset.fallbackApplied !== 'true') {
+                e.currentTarget.dataset.fallbackApplied = 'true';
+                e.currentTarget.parentElement?.querySelector('source')?.remove();
+                e.currentTarget.src = HERO_IMAGE_FALLBACK;
+              }
+            }}
+          />
+        </picture>
         <div className="lp-hero-overlay lp-hero-overlay--light" />
       </div>
 

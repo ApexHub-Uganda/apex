@@ -75,6 +75,49 @@ class SchoolGeofence(BaseModel):
         return f"{self.name} ({len(self.vertices or [])} pts)"
 
 
+class StaffSignInSchedule(BaseModel):
+    """Optional tenant-local check-in window; disabled keeps legacy behavior."""
+
+    working_days = models.JSONField(default=list, help_text="ISO weekdays: Monday=0 through Sunday=6.")
+    opens_at = models.TimeField(null=True, blank=True)
+    closes_at = models.TimeField(null=True, blank=True)
+    is_enabled = models.BooleanField(default=False, help_text="Enforce this schedule for staff check-in.")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant"], name="unique_staff_signin_schedule_tenant"),
+        ]
+        verbose_name = "staff sign-in schedule"
+        verbose_name_plural = "staff sign-in schedules"
+
+    def __str__(self) -> str:
+        return f"Staff sign-in schedule for {self.tenant or 'unassigned school'}"
+
+
+class StaffSignInCalendarOverride(BaseModel):
+    """School-specific closure or exceptional staff workday date range."""
+
+    CLOSURE = "closure"
+    STAFF_WORKDAY = "staff_workday"
+    KIND_CHOICES = [
+        (CLOSURE, "School closure"),
+        (STAFF_WORKDAY, "Staff workday exception"),
+    ]
+
+    name = models.CharField(max_length=120)
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    notes = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["start_date", "name"]
+        indexes = [models.Index(fields=["tenant", "kind", "start_date", "end_date"], name="staff_signin_cal_range_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.start_date}–{self.end_date})"
+
+
 class LessonAttendanceSession(BaseModel):
     """Per-lesson attendance session tied to a class and subject."""
 

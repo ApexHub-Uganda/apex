@@ -134,10 +134,39 @@ class TestLibraryWorkflowAPI:
         )
         client = APIClient()
         client.force_authenticate(user=lib_user.user)
-        response = client.post(f"/api/v1/library/library-fines/{fine.id}/mark-paid/")
+        response = client.post(
+            f"/api/v1/library/library-fines/{fine.id}/mark-paid/",
+            {"payment_reference": "RCPT-LIB-0001"},
+            format="json",
+        )
         assert response.status_code == 200
         fine.refresh_from_db()
         assert fine.status == "paid"
+        assert fine.payment_reference == "RCPT-LIB-0001"
+
+    def test_mark_fine_paid_requires_receipt_reference(self, lib_setup, lib_user):
+        record = BorrowRecord.objects.create(
+            tenant=lib_setup["book"].tenant,
+            book=lib_setup["book"],
+            student=lib_setup["student"],
+            borrower_type="student",
+            borrowed_date=date.today() - timedelta(days=10),
+            due_date=date.today() - timedelta(days=3),
+            status=BORROW_BORROWED,
+        )
+        fine = LibraryFine.objects.create(
+            tenant=lib_setup["book"].tenant,
+            borrow_record=record,
+            student=lib_setup["student"],
+            amount="1500.00",
+            status="pending",
+        )
+        client = APIClient()
+        client.force_authenticate(user=lib_user.user)
+        response = client.post(f"/api/v1/library/library-fines/{fine.id}/mark-paid/", {}, format="json")
+        assert response.status_code == 400
+        fine.refresh_from_db()
+        assert fine.status == "pending"
 
     def test_library_reports_api(self, lib_user):
         client = APIClient()

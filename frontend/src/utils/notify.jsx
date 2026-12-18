@@ -266,6 +266,39 @@ export const alert = {
     });
   },
 
+  prompt({
+    title = 'Enter a value',
+    text = '',
+    inputLabel = '',
+    placeholder = '',
+    inputValidator,
+    confirmText = 'Continue',
+    cancelText = 'Cancel',
+  } = {}) {
+    return swalBase.fire({
+      title,
+      text,
+      input: 'text',
+      inputLabel,
+      inputPlaceholder: placeholder,
+      inputAttributes: { maxlength: 200 },
+      inputValidator,
+      showCancelButton: true,
+      confirmButtonText: confirmText,
+      cancelButtonText: cancelText,
+      reverseButtons: true,
+      focusCancel: true,
+      customClass: {
+        popup: 'apex-swal-popup',
+        title: 'apex-swal-title',
+        htmlContainer: 'apex-swal-text',
+        input: 'form-control',
+        confirmButton: 'apex-swal-btn apex-swal-confirm',
+        cancelButton: 'apex-swal-btn apex-swal-cancel',
+      },
+    });
+  },
+
   delete(itemName = 'this record') {
     return alert.confirm({
       title: 'Delete confirmation',

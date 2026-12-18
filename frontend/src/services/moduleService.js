@@ -23,8 +23,8 @@ const unwrapListWithMeta = (response) => {
 };
 
 const createCrudService = (basePath) => ({
-  list: (params = {}) => api.get(basePath, { params: { page_size: 100, ...params } }).then((r) => unwrapList(r)),
-  listWithMeta: (params = {}) => api.get(basePath, { params: { page_size: 100, ...params } }).then((r) => unwrapListWithMeta(r)),
+  list: (params = {}, options = {}) => api.get(basePath, { params: { page_size: 100, ...params }, ...options }).then((r) => unwrapList(r)),
+  listWithMeta: (params = {}, options = {}) => api.get(basePath, { params: { page_size: 100, ...params }, ...options }).then((r) => unwrapListWithMeta(r)),
   get: (id) => api.get(`${basePath}${id}/`).then((r) => unwrapData(r)),
   create: (payload) => api.post(basePath, payload).then((r) => unwrapData(r)),
   update: (id, payload) => api.patch(`${basePath}${id}/`, payload).then((r) => unwrapData(r)),
@@ -225,7 +225,7 @@ const createReportsService = (basePath, prefix) => ({
 });
 
 export const auditLogsService = {
-  list: (params) => api.get('/audit/logs/', { params }).then((r) => unwrapList(r)),
+  list: (params, options = {}) => api.get('/audit/logs/', { params, ...options }).then((r) => unwrapList(r)),
   get: (id) => api.get(`/audit/logs/${id}/`).then((r) => unwrapData(r)),
   filterOptions: () => api.get('/audit/logs/filter-options/').then((r) => unwrapData(r)),
   exportPdf: (id) =>
@@ -753,6 +753,13 @@ export const staffGeoAttendanceService = {
   checkLocation: (payload) =>
     api.post('/attendance/location-check/', payload).then((r) => unwrapData(r)),
 };
+
+export const staffSignInScheduleService = {
+  get: () => api.get('/attendance/staff/sign-in-schedule/').then((r) => unwrapData(r)),
+  save: (payload) => api.put('/attendance/staff/sign-in-schedule/', payload).then((r) => unwrapData(r)),
+  createCalendarOverride: (payload) => api.post('/attendance/staff/sign-in-calendar/', payload).then((r) => unwrapData(r)),
+  deleteCalendarOverride: (id) => api.delete(`/attendance/staff/sign-in-calendar/${id}/`).then((r) => unwrapData(r)),
+};
 export const attendanceSessionsHistoryService = {
   recent: (params = {}) =>
     api.get('/attendance/sessions/recent/', { params }).then((r) => unwrapData(r)),
@@ -775,7 +782,36 @@ export const attendanceSessionsHistoryService = {
   },
 };
 export const booksService = createCrudService('/library/books/');
-export const borrowsService = createCrudService('/library/borrows/');
+export const bookCopiesService = {
+  ...createCrudService('/library/copies/'),
+  adjustStatus: (id, payload) => api.post(`/library/copies/${id}/adjust-status/`, payload).then((r) => unwrapData(r)),
+};
+export const bookCategoriesService = createCrudService('/library/categories/');
+export const bookLocationsService = createCrudService('/library/locations/');
+export const bookSuppliersService = createCrudService('/library/suppliers/');
+export const libraryAcquisitionsService = createCrudService('/library/acquisitions/');
+export const libraryAcquisitionLinesService = createCrudService('/library/acquisition-lines/');
+export const libraryReservationsService = {
+  ...createCrudService('/library/reservations/'),
+  fulfill: (id) => api.post(`/library/reservations/${id}/fulfill/`).then((r) => unwrapData(r)),
+  cancel: (id) => api.post(`/library/reservations/${id}/cancel/`).then((r) => unwrapData(r)),
+};
+export const libraryFinesService = {
+  ...createCrudService('/library/library-fines/'),
+  markPaid: (id, payload) => api.post(`/library/library-fines/${id}/mark-paid/`, payload).then((r) => unwrapData(r)),
+  waive: (id, payload) => api.post(`/library/library-fines/${id}/waive/`, payload).then((r) => unwrapData(r)),
+  adjust: (id, payload) => api.post(`/library/library-fines/${id}/adjust/`, payload).then((r) => unwrapData(r)),
+};
+export const libraryPolicyService = {
+  get: () => api.get('/library/policy/').then((r) => unwrapData(r)),
+  update: (payload) => api.patch('/library/policy/', payload).then((r) => unwrapData(r)),
+};
+export const borrowsService = {
+  ...createCrudService('/library/borrows/'),
+  returnBook: (id, payload = {}) => api.post(`/library/borrows/${id}/return/`, payload).then((r) => unwrapData(r)),
+  renew: (id) => api.post(`/library/borrows/${id}/renew/`).then((r) => unwrapData(r)),
+  markLost: (id) => api.post(`/library/borrows/${id}/mark-lost/`).then((r) => unwrapData(r)),
+};
 export const routesService = createCrudService('/transport/routes/');
 export const vehiclesService = createCrudService('/transport/vehicles/');
 export const studentTransportService = createCrudService('/transport/student-assignments/');
@@ -785,7 +821,20 @@ export const inventoryItemsService = createCrudService('/inventory/items/');
 export const stockMovementsService = createCrudService('/inventory/movements/');
 export const procurementsService = createCrudService('/inventory/procurements/');
 export const leavesService = createCrudService('/hr/leaves/');
-export const performanceReviewsService = createCrudService('/hr/performance-reviews/');
+export const leaveTypesService = createCrudService('/hr/leave-types/');
+export const hrPositionsService = createCrudService('/hr/positions/');
+export const staffContractsService = createCrudService('/hr/contracts/');
+export const staffDisciplineService = createCrudService('/hr/discipline/');
+export const staffDocumentsService = createCrudService('/hr/documents/');
+export const staffQualificationsService = createCrudService('/hr/qualifications/');
+export const workSchedulesService = createCrudService('/hr/work-schedules/');
+export const leaveBalancesService = createCrudService('/hr/leave-balances/');
+export const employmentHistoryService = createCrudService('/hr/employment-history/');
+export const performanceReviewsService = {
+  ...createCrudService('/hr/performance-reviews/'),
+  submit: (id) => api.post(`/hr/performance-reviews/${id}/submit/`).then((r) => unwrapData(r)),
+  acknowledge: (id) => api.post(`/hr/performance-reviews/${id}/acknowledge/`).then((r) => unwrapData(r)),
+};
 export const payrollRunsService = createCrudService('/payroll/runs/');
 export const payslipsService = createCrudService('/payroll/payslips/');
 export const salaryStructuresService = createCrudService('/payroll/salary-structures/');

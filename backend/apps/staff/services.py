@@ -154,6 +154,19 @@ def onboard_staff(
         updated_by=actor,
     )
 
+    from apps.hr.models import EmploymentHistory
+    EmploymentHistory.objects.create(
+        tenant=tenant,
+        staff=staff,
+        effective_date=staff.date_joined,
+        change_type="onboarded",
+        new_value=staff.designation or "Employee",
+        reason="Staff profile created through the school onboarding workflow.",
+        recorded_by=actor,
+        created_by=actor,
+        updated_by=actor,
+    )
+
     if role_requires_teacher_profile(portal_role) or data.get("create_teacher_profile"):
         teacher_data = data.get("teacher") or {}
         teacher = Teacher.objects.create(
@@ -177,6 +190,11 @@ def onboard_staff(
 @transaction.atomic
 def update_staff_record(staff: Staff, *, actor=None, data: dict[str, Any]) -> Staff:
     """Update staff and sync linked user profile fields."""
+    prior = {
+        "department_id": staff.department_id,
+        "designation": staff.designation,
+        "status": staff.status,
+    }
     email = (data.get("email") or staff.email).strip().lower()
     if email != staff.email.lower():
         if Staff.all_objects.filter(tenant=staff.tenant, email__iexact=email, is_deleted=False).exclude(pk=staff.pk).exists():
@@ -207,6 +225,29 @@ def update_staff_record(staff: Staff, *, actor=None, data: dict[str, Any]) -> St
 
     staff.updated_by = actor
     staff.save()
+
+    history_specs = [
+        ("department", prior["department_id"], staff.department_id, "Department change"),
+        ("designation", prior["designation"], staff.designation, "Designation change"),
+        ("status", prior["status"], staff.status, "Employment status change"),
+    ]
+    from apps.hr.models import EmploymentHistory
+    effective_date = data.get("effective_date") or timezone.localdate()
+    for change_type, old_value, new_value, label in history_specs:
+        if old_value == new_value:
+            continue
+        EmploymentHistory.objects.create(
+            tenant=staff.tenant,
+            staff=staff,
+            effective_date=effective_date,
+            change_type=change_type,
+            previous_value=str(old_value or "")[:255],
+            new_value=str(new_value or "")[:255],
+            reason=(data.get("history_reason") or f"{label} recorded from staff profile update.")[:2000],
+            recorded_by=actor,
+            created_by=actor,
+            updated_by=actor,
+        )
 
     if staff.user_id:
         user = staff.user

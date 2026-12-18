@@ -30,8 +30,15 @@ class HRReportsView(APIView):
         end_date = request.query_params.get("end_date")
         export_format = request.query_params.get("format", "json")
 
-        parsed_start = datetime.strptime(start_date, "%Y-%m-%d").date() if start_date else None
-        parsed_end = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else None
+        try:
+            parsed_start = datetime.strptime(start_date, "%Y-%m-%d").date() if start_date else None
+            parsed_end = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else None
+        except ValueError:
+            return Response({"success": False, "message": "Dates must use YYYY-MM-DD format."}, status=400)
+        if parsed_start and parsed_end and parsed_start > parsed_end:
+            return Response({"success": False, "message": "Start date must be on or before end date."}, status=400)
+        if report_type not in {"summary", "leaves", "reviews", "staff"}:
+            return Response({"success": False, "message": "Unknown HR report type."}, status=400)
         data = build_hr_reports(
             tenant=tenant,
             report_type=report_type,

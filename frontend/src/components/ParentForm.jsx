@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { emailValidationRules } from '../utils/emailValidation';
 import { FiMapPin, FiPhone, FiUser } from 'react-icons/fi';
 import { WorkspaceFieldGrid, WorkspaceSection } from './WorkspaceShell';
+import { PrivacyNotice } from './PrivacyNotice';
 
 const GENDER_OPTIONS = [
   { value: '', label: 'Not specified' },
@@ -192,6 +193,7 @@ export function ParentForm({ onSubmit, initialValues, submitLabel = 'Save parent
         </WorkspaceSection>
       )}
 
+      <PrivacyNotice className="mt-3 mb-0" />
       <div className="d-flex justify-content-end mt-3 pt-3 border-top">
         <button type="submit" className="btn btn-primary" disabled={saving}>
           {saving ? 'Saving…' : submitLabel}

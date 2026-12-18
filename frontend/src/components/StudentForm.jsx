@@ -9,6 +9,7 @@ import {
 } from './WorkspaceShell';
 import { classesService, parentsService } from '../services/moduleService';
 import { emailValidationRules } from '../utils/emailValidation';
+import { PrivacyNotice } from './PrivacyNotice';
 
 const GENDER_OPTIONS = [
   { value: 'male', label: 'Male' },
@@ -330,6 +331,7 @@ export function StudentForm({
         </WorkspaceSection>
       )}
 
+      <PrivacyNotice className="mt-3 mb-0" />
       <div className="d-flex justify-content-end mt-3 pt-3 border-top">
         <button type="submit" className="btn btn-primary" disabled={saving}>
           {saving ? 'Saving…' : submitLabel}

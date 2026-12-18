@@ -325,6 +325,43 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
             raise serializers.ValidationError({field: exc.message}) from exc
 
 
+class PasswordResetVerifySerializer(serializers.Serializer):
+    email = DeliverableEmailField()
+    otp = serializers.RegexField(
+        regex=r"^\d{6}$",
+        min_length=6,
+        max_length=6,
+        error_messages={"invalid": "Enter the 6-digit verification code from your email."},
+    )
+
+    def save(self) -> dict:
+        from apps.accounts.password_reset import PasswordResetError, verify_password_reset_otp
+
+        try:
+            return verify_password_reset_otp(
+                email=self.validated_data["email"],
+                otp=self.validated_data["otp"],
+            )
+        except PasswordResetError as exc:
+            raise serializers.ValidationError({"otp": exc.message}) from exc
+
+
+class PasswordResetCompleteSerializer(serializers.Serializer):
+    reset_token = serializers.CharField(min_length=32, max_length=128, write_only=True)
+    new_password = serializers.CharField(min_length=8, write_only=True)
+
+    def save(self) -> User:
+        from apps.accounts.password_reset import PasswordResetError, complete_password_reset
+
+        try:
+            return complete_password_reset(
+                reset_token=self.validated_data["reset_token"],
+                new_password=self.validated_data["new_password"],
+            )
+        except PasswordResetError as exc:
+            raise serializers.ValidationError({"reset_token": exc.message}) from exc
+
+
 class UserSessionSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserSession

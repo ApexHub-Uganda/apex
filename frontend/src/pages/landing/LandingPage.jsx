@@ -9,6 +9,7 @@ import LandingHero from '../../components/landing/LandingHero';
 import LandingShowcase from '../../components/landing/LandingShowcase';
 import LandingFloatingUI from '../../components/landing/LandingFloatingUI';
 import { LandingMarketingProvider } from '../../context/LandingMarketingContext';
+import { readFunctionalPreference, writeFunctionalPreference } from '../../utils/consentStorage';
 import {
   LandingTrustedBy, LandingAdmissionVacancies, LandingFeatures, LandingWhy,
   LandingWorkflow, LandingPricing, LandingStats, LandingTestimonials,
@@ -18,17 +19,27 @@ import {
 
 export function LandingPage() {
   const [loading, setLoading] = useState(true);
-  const [theme, setTheme] = useState(() => localStorage.getItem('apex_landing_theme') || 'light');
+  const [theme, setTheme] = useState(() => readFunctionalPreference('apex_landing_theme') || 'light');
 
   const onLoaderComplete = useCallback(() => setLoading(false), []);
 
   const toggleTheme = useCallback(() => {
     setTheme((t) => {
       const next = t === 'light' ? 'dark' : 'light';
-      localStorage.setItem('apex_landing_theme', next);
+      writeFunctionalPreference('apex_landing_theme', next);
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    const persistCurrentPreference = (event) => {
+      if (event.detail?.categories?.functional) {
+        writeFunctionalPreference('apex_landing_theme', theme);
+      }
+    };
+    window.addEventListener('apex:consent-changed', persistCurrentPreference);
+    return () => window.removeEventListener('apex:consent-changed', persistCurrentPreference);
+  }, [theme]);
 
   useEffect(() => {
     AOS.init({ duration: 700, once: true, offset: 80, easing: 'ease-out-cubic' });
