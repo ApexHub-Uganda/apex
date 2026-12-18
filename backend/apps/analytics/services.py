@@ -452,14 +452,10 @@ def get_school_dashboard(tenant_id: str, user=None) -> dict[str, Any]:
         6,
     )
 
+    # AuditLog is an accountability trail, not a user-facing continuation feed.
+    # Keep it available through the dedicated audit module; dashboard continuation
+    # items are populated client-side from visited destinations.
     recent_activities = []
-    for log in AuditLog.objects.filter(tenant_id=tenant_id).select_related("user").order_by("-created_at")[:8]:
-        recent_activities.append({
-            "id": str(log.id),
-            "type": log.action,
-            "message": log.description or f"{log.action} on {log.resource_type}",
-            "time": log.created_at.isoformat(),
-        })
 
     enrollment_chart = None
     if sections.get("enrollment"):

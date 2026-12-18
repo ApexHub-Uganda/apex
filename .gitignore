@@ -46,3 +46,6 @@ Thumbs.db
 
 # Docker
 *.pid
+
+# Private_media_files
+private_media/*

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../hooks/useAuth';
 import {
-  FiAward, FiBookOpen, FiChevronRight, FiEdit2, FiPlus, FiTrash2, FiUpload, FiUserPlus, FiUsers,
+  FiArrowRight, FiAward, FiBookOpen, FiChevronRight, FiEdit2, FiPlus, FiTrash2, FiUpload, FiUserPlus, FiUsers,
 } from 'react-icons/fi';
 import StudentBulkImportWizard from '../../components/StudentBulkImportWizard';
 import { studentBulkImport } from '../../services/bulkImportService';
@@ -81,6 +81,14 @@ export function ClassDetail() {
   const [showStreamModal, setShowStreamModal] = useState(false);
   const [showStudentImport, setShowStudentImport] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteStreamModal, setShowDeleteStreamModal] = useState(false);
+  const [deleteStreamTarget, setDeleteStreamTarget] = useState(null);
+  const [deleteMoveTarget, setDeleteMoveTarget] = useState('');
+  const [deleteSelectedIds, setDeleteSelectedIds] = useState([]);
+  const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+  const [bulkTargetStream, setBulkTargetStream] = useState('');
+  const [movingStudent, setMovingStudent] = useState(null);
+  const [individualTargetStream, setIndividualTargetStream] = useState('');
   const [classForm, setClassForm] = useState(EMPTY_CLASS_FORM);
   const [prefectForm, setPrefectForm] = useState({ student: '', role: 'prefect' });
   const [streamForm, setStreamForm] = useState({ name: '', capacity: 40 });
@@ -122,6 +130,8 @@ export function ClassDetail() {
   );
 
   const selectStream = (nextStreamId) => {
+    setSelectedStudentIds([]);
+    setBulkTargetStream('');
     if (!nextStreamId) {
       setSearchParams({});
       return;
@@ -217,7 +227,26 @@ export function ClassDetail() {
     }
   };
 
+  const invalidateStreamQueries = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['class-hub', classId] }),
+      queryClient.invalidateQueries({ queryKey: ['classes-overview'] }),
+      queryClient.invalidateQueries({ queryKey: ['classes'] }),
+      queryClient.invalidateQueries({ queryKey: ['streams'] }),
+    ]);
+  };
+
   const handleDeleteStream = async (stream) => {
+    if (!stream) return;
+    const otherStreams = (hub?.streams || []).filter((s) => String(s.id) !== String(stream.id));
+    if (Number(stream.student_count || 0) > 0) {
+      setDeleteStreamTarget(stream);
+      setDeleteMoveTarget(otherStreams[0]?.id ? String(otherStreams[0].id) : '__none__');
+      setDeleteSelectedIds([]);
+      setShowDeleteStreamModal(true);
+      return;
+    }
+
     const result = await alert.delete(`stream "${stream.name}"`);
     if (!result.isConfirmed) return;
 
@@ -225,13 +254,76 @@ export function ClassDetail() {
     try {
       await streamsService.delete(stream.id);
       notify.success('Stream deleted.');
-      if (streamId === stream.id) {
+      if (String(streamId) === String(stream.id)) {
         setSearchParams({});
       }
-      await queryClient.invalidateQueries({ queryKey: ['class-hub', classId] });
-      await queryClient.invalidateQueries({ queryKey: ['classes-overview'] });
+      await invalidateStreamQueries();
     } catch (err) {
       notify.error(extractApiError(err, 'Unable to delete stream.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleMoveAndMaybeDeleteStream = async ({ studentIds = null, moveAll = false, deleteAfter = false }) => {
+    if (!deleteStreamTarget) return;
+    setSaving(true);
+    try {
+      const res = await streamsService.moveStudents(deleteStreamTarget.id, {
+        target_stream: deleteMoveTarget === '__none__' ? null : deleteMoveTarget,
+        ...(moveAll ? { move_all: true } : { student_ids: studentIds }),
+        delete_stream_after: deleteAfter,
+      });
+      notify.success(res?.message || 'Learners moved.');
+      setDeleteSelectedIds([]);
+      await invalidateStreamQueries();
+      if (res?.stream_deleted || deleteAfter) {
+        setShowDeleteStreamModal(false);
+        setDeleteStreamTarget(null);
+        if (String(streamId) === String(deleteStreamTarget.id)) {
+          setSearchParams({});
+        }
+      }
+    } catch (err) {
+      notify.error(extractApiError(err, 'Unable to move learners.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleBulkMoveSelected = async () => {
+    if (!streamId || !selectedStudentIds.length) return;
+    setSaving(true);
+    try {
+      const res = await streamsService.moveStudents(streamId, {
+        target_stream: bulkTargetStream === '__none__' ? null : bulkTargetStream,
+        student_ids: selectedStudentIds,
+      });
+      notify.success(res?.message || 'Learners moved.');
+      setSelectedStudentIds([]);
+      await invalidateStreamQueries();
+    } catch (err) {
+      notify.error(extractApiError(err, 'Unable to move learners.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleIndividualMove = async () => {
+    const sourceStreamId = movingStudent?.stream_id ?? movingStudent?.stream;
+    if (!sourceStreamId || !individualTargetStream) return;
+    setSaving(true);
+    try {
+      const res = await streamsService.moveStudents(sourceStreamId, {
+        target_stream: individualTargetStream === '__none__' ? null : individualTargetStream,
+        student_ids: [movingStudent.id],
+      });
+      notify.success(res?.message || 'Learner moved.');
+      setMovingStudent(null);
+      setIndividualTargetStream('');
+      await invalidateStreamQueries();
+    } catch (err) {
+      notify.error(extractApiError(err, 'Unable to move learner.'));
     } finally {
       setSaving(false);
     }
@@ -321,7 +413,83 @@ export function ClassDetail() {
 
   const streams = hub.streams || [];
   const selectedStream = streams.find((row) => String(row.id) === String(streamId));
-  const requiresStreamForEnrollment = hub.has_streams && !streamId;
+  const otherStreamsForSelected = streams.filter((row) => String(row.id) !== String(streamId));
+  const singleStream = streams.length === 1 ? streams[0] : null;
+  const effectiveEnrollStreamId = streamId || singleStream?.id || '';
+  const effectiveEnrollStreamName = selectedStream?.name || hub.selected_stream_name || singleStream?.name || '';
+  const requiresStreamForEnrollment = streams.length > 1 && !streamId;
+  const canMoveStreamLearners = Boolean(streams.length > 1 && canManageStreams);
+  const classListStudents = hub.students || [];
+  const deleteStreamStudents = deleteStreamTarget
+    ? classListStudents.filter((s) => String(s.stream_id ?? s.stream ?? '') === String(deleteStreamTarget.id))
+    : [];
+  const deleteOtherStreams = deleteStreamTarget
+    ? streams.filter((s) => String(s.id) !== String(deleteStreamTarget.id))
+    : [];
+
+  const toggleStudentSelected = (id) => {
+    setSelectedStudentIds((prev) => (
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    ));
+  };
+
+  const toggleSelectAllStreamStudents = () => {
+    if (!classListStudents.length) return;
+    if (selectedStudentIds.length === classListStudents.length) {
+      setSelectedStudentIds([]);
+    } else {
+      setSelectedStudentIds(classListStudents.map((s) => s.id));
+    }
+  };
+
+  const tableStudentColumns = [
+    ...(canMoveStreamLearners && streamId ? [{
+      key: 'select',
+      label: (
+        <input
+          type="checkbox"
+          className="form-check-input"
+          aria-label="Select all learners"
+          checked={classListStudents.length > 0 && selectedStudentIds.length === classListStudents.length}
+          onChange={toggleSelectAllStreamStudents}
+        />
+      ),
+      width: '36px',
+      render: (row) => (
+        <input
+          type="checkbox"
+          className="form-check-input"
+          aria-label={`Select ${row.full_name}`}
+          checked={selectedStudentIds.includes(row.id)}
+          onClick={(e) => e.stopPropagation()}
+          onChange={() => toggleStudentSelected(row.id)}
+        />
+      ),
+    }] : []),
+    ...studentColumns,
+    ...(canMoveStreamLearners ? [{
+      key: 'actions',
+      label: '',
+      render: (row) => {
+        const rowStreamId = row.stream_id ?? row.stream;
+        return rowStreamId ? (
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+            title="Move learner to another stream"
+            onClick={(e) => {
+              e.stopPropagation();
+              const other = streams.find((s) => String(s.id) !== String(rowStreamId));
+              setMovingStudent(row);
+              setIndividualTargetStream(other?.id ? String(other.id) : '__none__');
+            }}
+          >
+            <FiArrowRight size={13} /> Move
+          </button>
+        ) : null;
+      },
+    }] : []),
+  ];
 
   const classReturnPath = `/school-admin/classes/${classId}${streamId ? `?stream=${streamId}` : ''}`;
 
@@ -331,9 +499,9 @@ export function ClassDetail() {
       class_name: hub.name,
       return_to: classReturnPath,
     });
-    if (streamId) {
-      params.set('stream', streamId);
-      params.set('stream_name', selectedStream?.name || hub.selected_stream_name || '');
+    if (effectiveEnrollStreamId) {
+      params.set('stream', effectiveEnrollStreamId);
+      params.set('stream_name', effectiveEnrollStreamName);
     }
     return `/school-admin/students/new?${params.toString()}`;
   };
@@ -353,6 +521,16 @@ export function ClassDetail() {
               onClick={openEditModal}
             >
               <FiEdit2 size={14} /> Edit class
+            </button>
+          )}
+          {canManageStreams && selectedStream && (
+            <button
+              type="button"
+              className="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1"
+              onClick={() => handleDeleteStream(selectedStream)}
+              disabled={saving}
+            >
+              <FiTrash2 size={14} /> Delete stream
             </button>
           )}
           {canManageClass && (
@@ -512,14 +690,40 @@ export function ClassDetail() {
             )}
           >
             {(hub.students || []).length ? (
-              <DataTable
-                columns={studentColumns}
-                data={hub.students}
-                embedded
-                searchPlaceholder="Search class list…"
-                onRowClick={(row) => navigate(`/school-admin/students/${row.id}`)}
-                emptyState={<ModuleEmptyState title="No students" message="No active students in this scope." />}
-              />
+              <>
+                {canMoveStreamLearners && streamId && selectedStudentIds.length > 0 && (
+                  <div className="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2 px-3 mb-3">
+                    <span className="small fw-semibold">{selectedStudentIds.length} selected</span>
+                    <select
+                      className="form-select form-select-sm"
+                      style={{ maxWidth: 240 }}
+                      value={bulkTargetStream}
+                      onChange={(e) => setBulkTargetStream(e.target.value)}
+                    >
+                      <option value="">Move to stream…</option>
+                      {otherStreamsForSelected.map((s) => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      disabled={saving || !bulkTargetStream}
+                      onClick={handleBulkMoveSelected}
+                    >
+                      {saving ? 'Moving…' : 'Move selected'}
+                    </button>
+                  </div>
+                )}
+                <DataTable
+                  columns={tableStudentColumns}
+                  data={hub.students}
+                  embedded
+                  searchPlaceholder="Search class list…"
+                  onRowClick={(row) => navigate(`/school-admin/students/${row.id}`)}
+                  emptyState={<ModuleEmptyState title="No students" message="No active students in this scope." />}
+                />
+              </>
             ) : (
               <ModuleEmptyState
                 title="No students enrolled"
@@ -564,7 +768,7 @@ export function ClassDetail() {
           )}
         >
           <p className="text-muted small mb-0">
-            Deleting a stream is only allowed when no students remain assigned to it.
+            Move learners individually or in bulk to another stream (or whole class), or transfer all learners when deleting this stream.
           </p>
         </WorkspaceSection>
       )}
@@ -768,6 +972,135 @@ export function ClassDetail() {
               onChange={(e) => setStreamForm({ ...streamForm, capacity: Number(e.target.value) })}
             />
           </div>
+        </div>
+      </Modal>
+
+      <Modal
+        show={showDeleteStreamModal}
+        onHide={() => setShowDeleteStreamModal(false)}
+        title={`Delete stream "${deleteStreamTarget?.name || ''}"`}
+        size="lg"
+        footer={(
+          <div className="d-flex flex-wrap gap-2 ms-auto">
+            <button
+              type="button"
+              className="btn btn-outline-secondary"
+              onClick={() => setShowDeleteStreamModal(false)}
+              disabled={saving}
+            >
+              Cancel
+            </button>
+            {deleteSelectedIds.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-outline-primary"
+                disabled={saving || !deleteMoveTarget}
+                onClick={() => handleMoveAndMaybeDeleteStream({ studentIds: deleteSelectedIds, deleteAfter: false })}
+              >
+                {saving ? 'Moving…' : `Move ${deleteSelectedIds.length} selected`}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={saving || (deleteStreamStudents.length > 0 && !deleteMoveTarget)}
+              onClick={() => handleMoveAndMaybeDeleteStream({ moveAll: true, deleteAfter: true })}
+            >
+              {saving
+                ? 'Processing…'
+                : deleteStreamStudents.length > 0
+                  ? 'Move all & delete stream'
+                  : 'Delete stream'}
+            </button>
+          </div>
+        )}
+      >
+        <div className="alert alert-warning small">
+          <strong>{deleteStreamTarget?.name}</strong> currently has{' '}
+          <strong>{deleteStreamStudents.length || deleteStreamTarget?.student_count || 0}</strong> active learner(s).
+          Shift learners individually or in bulk before deleting, or move all learners and delete in one step.
+        </div>
+
+        <div className="mb-3">
+          <label className="form-label small fw-semibold">Destination stream</label>
+          <select
+            className="form-select"
+            value={deleteMoveTarget}
+            onChange={(e) => setDeleteMoveTarget(e.target.value)}
+          >
+            {deleteOtherStreams.map((s) => (
+              <option key={s.id} value={s.id}>{s.name} ({s.student_count ?? 0} students)</option>
+            ))}
+            {deleteOtherStreams.length === 0 && (
+              <option value="__none__">Whole class (no stream)</option>
+            )}
+          </select>
+        </div>
+
+        {deleteStreamStudents.length > 0 && (
+          <div>
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span className="small fw-semibold">Select specific learners to move (optional)</span>
+              <button
+                type="button"
+                className="btn btn-sm btn-link p-0 text-decoration-none"
+                onClick={() => setDeleteSelectedIds(
+                  deleteSelectedIds.length === deleteStreamStudents.length
+                    ? []
+                    : deleteStreamStudents.map((s) => s.id),
+                )}
+              >
+                {deleteSelectedIds.length === deleteStreamStudents.length ? 'Clear all' : 'Select all'}
+              </button>
+            </div>
+            <div className="list-group" style={{ maxHeight: 240, overflowY: 'auto' }}>
+              {deleteStreamStudents.map((s) => (
+                <label key={s.id} className="list-group-item d-flex align-items-center gap-2" style={{ cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    className="form-check-input mt-0"
+                    checked={deleteSelectedIds.includes(s.id)}
+                    onChange={() => setDeleteSelectedIds((prev) => (
+                      prev.includes(s.id) ? prev.filter((id) => id !== s.id) : [...prev, s.id]
+                    ))}
+                  />
+                  <span className="fw-medium">{s.full_name}</span>
+                  {s.admission_number && <span className="small text-muted ms-auto">{s.admission_number}</span>}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        show={Boolean(movingStudent)}
+        onHide={() => setMovingStudent(null)}
+        title={`Move ${movingStudent?.full_name || 'learner'}`}
+        footer={(
+          <div className="d-flex gap-2 ms-auto">
+            <button type="button" className="btn btn-outline-secondary" onClick={() => setMovingStudent(null)} disabled={saving}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn-primary" onClick={handleIndividualMove} disabled={saving || !individualTargetStream}>
+              {saving ? 'Moving…' : 'Move learner'}
+            </button>
+          </div>
+        )}
+      >
+        <div className="mb-2">
+          <label className="form-label small fw-semibold">Destination stream</label>
+          <select
+            className="form-select"
+            value={individualTargetStream}
+            onChange={(e) => setIndividualTargetStream(e.target.value)}
+          >
+            {streams
+              .filter((s) => String(s.id) !== String(movingStudent?.stream_id ?? movingStudent?.stream))
+              .map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+          </select>
         </div>
       </Modal>
     </WorkspaceShell>

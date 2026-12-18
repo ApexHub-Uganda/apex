@@ -6,11 +6,13 @@ from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.core.constants import UserRole
 from apps.core.exports import csv_attachment_response
 from apps.core.permissions import IsSchoolPortalUser, IsStaffMember, RequiresAnyFeature, RequiresFeature, TenantActivePermission
+from apps.core.throttles import TenantReportRateThrottle
 from apps.core.views import BaseModelViewSet
 from apps.finance.constants import APPROVAL_APPROVED, APPROVAL_PENDING
 from apps.finance.mixins import FinanceScopeMixin
@@ -529,6 +531,7 @@ class FinanceAnalyticsView(APIView):
 
 class FinanceReportsView(APIView):
     permission_classes = [IsAuthenticated, IsStaffMember, TenantActivePermission]
+    throttle_classes = [AnonRateThrottle, UserRateThrottle, TenantReportRateThrottle]
 
     def get_permissions(self):
         perms = super().get_permissions()

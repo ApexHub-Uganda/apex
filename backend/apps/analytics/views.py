@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.analytics.services import (
@@ -19,6 +20,7 @@ from apps.analytics.services import (
 from apps.tenants.models import Tenant
 from apps.core.constants import UserRole
 from apps.core.permissions import IsSchoolAdmin, IsSchoolPortalUser, IsSuperAdmin, RequiresFeature, TenantActivePermission
+from apps.core.throttles import TenantReportRateThrottle
 
 
 class SchoolDashboardView(APIView):
@@ -97,6 +99,7 @@ class EnrollmentAnalyticsView(APIView):
 
 class AttendanceAnalyticsView(APIView):
     permission_classes = [IsSchoolAdmin, TenantActivePermission]
+    throttle_classes = [AnonRateThrottle, UserRateThrottle, TenantReportRateThrottle]
 
     def get(self, request: Request) -> Response:
         days = int(request.query_params.get("days", 30))
@@ -106,6 +109,7 @@ class AttendanceAnalyticsView(APIView):
 
 class RevenueAnalyticsView(APIView):
     permission_classes = [IsSchoolAdmin, TenantActivePermission]
+    throttle_classes = [AnonRateThrottle, UserRateThrottle, TenantReportRateThrottle]
 
     def get(self, request: Request) -> Response:
         tenant_id = None if request.user.role == UserRole.SUPER_ADMIN else str(request.user.tenant_id)

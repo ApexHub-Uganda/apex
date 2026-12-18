@@ -48,16 +48,19 @@ export function WorkspaceShell({
   );
 }
 
-export function WorkspaceSection({ title, description, icon: Icon, children, className = '' }) {
+export function WorkspaceSection({ title, description, icon: Icon, actions, children, className = '' }) {
   return (
     <section className={`apex-workspace-section apex-card ${className}`.trim()}>
-      {(title || description) && (
-        <header className="apex-workspace-section-header">
-          {Icon && <span className="apex-workspace-section-icon"><Icon size={18} /></span>}
-          <div>
-            {title && <h2 className="apex-workspace-section-title">{title}</h2>}
-            {description && <p className="apex-workspace-section-desc">{description}</p>}
+      {(title || description || actions) && (
+        <header className="apex-workspace-section-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div className="d-flex align-items-center gap-2">
+            {Icon && <span className="apex-workspace-section-icon"><Icon size={18} /></span>}
+            <div>
+              {title && <h2 className="apex-workspace-section-title">{title}</h2>}
+              {description && <p className="apex-workspace-section-desc">{description}</p>}
+            </div>
           </div>
+          {actions && <div className="apex-workspace-section-actions ms-auto">{actions}</div>}
         </header>
       )}
       <div className="apex-workspace-section-body">{children}</div>

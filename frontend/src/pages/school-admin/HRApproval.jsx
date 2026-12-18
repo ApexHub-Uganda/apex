@@ -109,7 +109,7 @@ export function HRApproval() {
                   <th>To</th>
                   <th>Days</th>
                   <th>Reason</th>
-                  <th />
+                  {canApprove && <th />}
                 </tr>
               </thead>
               <tbody>
@@ -131,8 +131,8 @@ export function HRApproval() {
                     <td>{row.end_date}</td>
                     <td>{row.days}</td>
                     <td className="small text-muted">{row.reason}</td>
-                    <td>
-                      {canApprove && (
+                    {canApprove && (
+                      <td>
                         <div className="d-flex gap-1">
                           <button type="button" className="btn btn-sm btn-success" onClick={() => approveOne(row.id)}>
                             <FiCheck size={14} />
@@ -141,8 +141,8 @@ export function HRApproval() {
                             <FiX size={14} />
                           </button>
                         </div>
-                      )}
-                    </td>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

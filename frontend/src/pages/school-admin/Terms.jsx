@@ -1,13 +1,14 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FiArrowLeft, FiEdit2, FiPlus, FiTrash2 } from 'react-icons/fi';
+import { FiArrowLeft, FiEdit2, FiLock, FiPlus, FiTrash2, FiUnlock } from 'react-icons/fi';
 import PageHeader from '../../components/PageHeader';
 import DataTable from '../../components/DataTable';
 import ModuleEmptyState from '../../components/ModuleEmptyState';
 import CurrentRecordPanel from '../../components/CurrentRecordPanel';
+import PeriodUnlockRequestModal from '../../components/PeriodUnlockRequestModal';
 import { Modal } from '../../components/Modal';
-import { academicYearsService, termsService } from '../../services/moduleService';
+import { academicYearsService, periodUnlockRequestsService, termsService } from '../../services/moduleService';
 import { usePermissions } from '../../hooks/usePermissions';
 import { alert, extractApiError, notify } from '../../utils/notify';
 
@@ -18,6 +19,7 @@ const EMPTY_FORM = {
 
 export function Terms() {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { canWriteFeature, isSchoolAdmin } = usePermissions();
   // Create: feature write; edit/delete/status: school admin only
   const canCreateFeature = isSchoolAdmin || canWriteFeature('terms');
@@ -27,19 +29,40 @@ export function Terms() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [endingCurrent, setEndingCurrent] = useState(false);
+  const [unlockTarget, setUnlockTarget] = useState(null);
 
   const { data: listPayload, isLoading, isError } = useQuery({
     queryKey: ['terms', 'meta'],
     queryFn: () => termsService.listWithMeta({ page_size: 200 }),
   });
 
+  const { data: approvedUnlockData, refetch: refetchUnlockTokens } = useQuery({
+    queryKey: ['period-unlock-requests', 'term', 'approved'],
+    queryFn: () => periodUnlockRequestsService.list({ period_type: 'term', status: 'approved' }),
+  });
+
+  const unlockTokensById = useMemo(() => {
+    const map = {};
+    (approvedUnlockData?.requests || []).forEach((req) => {
+      if (req.period_id && req.unlock_token) {
+        map[String(req.period_id)] = req.unlock_token;
+      }
+    });
+    const urlToken = searchParams.get('unlock_token');
+    const urlPeriodId = searchParams.get('period_id');
+    if (urlToken && urlPeriodId) {
+      map[String(urlPeriodId)] = urlToken;
+    }
+    return map;
+  }, [approvedUnlockData?.requests, searchParams]);
+
   const terms = listPayload?.records ?? [];
   const listMeta = listPayload?.meta ?? null;
-  const creationLocked = Boolean(listMeta?.creation_locked);
-  // School admin only may edit/end/delete after create (API meta is source of truth too)
+  const creationLocked = false;
+  // School admin only may edit/end/delete current/future terms after create
   const canMutate = Boolean(isSchoolAdmin || listMeta?.can_mutate);
-  const canCreate = canCreateFeature && !creationLocked;
-  const hideTermTable = Boolean(creationLocked && listMeta?.active_record && !canMutate);
+  const canCreate = canCreateFeature;
+  const hideTermTable = false;
 
   const { data: years = [] } = useQuery({
     queryKey: ['academic-years'],
@@ -76,7 +99,13 @@ export function Terms() {
         term_number: form.term_number ? Number(form.term_number) : null,
       };
       if (editing) {
-        await termsService.update(editing.id, payload);
+        const token = editing.is_previous ? unlockTokensById[String(editing.id)] : '';
+        const options = token ? { headers: { 'X-Period-Unlock-Token': token } } : {};
+        await termsService.update(editing.id, payload, options);
+        if (token) {
+          if (searchParams.get('unlock_token')) setSearchParams({});
+          await refetchUnlockTokens();
+        }
         notify.success('Term updated.');
       } else {
         await termsService.create(payload);
@@ -156,35 +185,68 @@ export function Terms() {
     { key: 'closing_date', label: 'Closing Day', accessor: 'closing_date' },
     {
       key: 'is_current',
-      label: 'Current',
-      render: (row) => (row.is_current
-        ? <span className="badge text-bg-primary-subtle border text-primary">Current</span>
-        : '—'),
+      label: 'Status',
+      render: (row) => (
+        row.is_current
+          ? <span className="badge text-bg-primary-subtle border text-primary">Current</span>
+          : row.is_previous
+            ? <span className="badge text-bg-secondary-subtle border text-secondary">Previous (Locked)</span>
+            : <span className="badge text-bg-light border text-muted">Upcoming</span>
+      ),
     },
-    ...(canMutate ? [{
+    ...((canMutate || canCreateFeature) ? [{
       key: 'actions',
       label: '',
-      render: (row) => (
-        <div className="apex-table-row-actions">
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-primary"
-            onClick={(e) => { e.stopPropagation(); openEdit(row); }}
-            title="Edit"
-          >
-            <FiEdit2 size={14} />
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-danger"
-            disabled={deletingId === row.id}
-            onClick={(e) => { e.stopPropagation(); handleDelete(row); }}
-            title="Delete"
-          >
-            {deletingId === row.id ? '…' : <FiTrash2 size={14} />}
-          </button>
-        </div>
-      ),
+      render: (row) => {
+        const unlockToken = unlockTokensById[String(row.id)];
+        if (row.is_previous) {
+          return (
+            <div className="apex-table-row-actions">
+              {unlockToken ? (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-warning d-inline-flex align-items-center gap-1"
+                  onClick={(e) => { e.stopPropagation(); openEdit(row); }}
+                  title="Edit using approved unlock token"
+                >
+                  <FiUnlock size={13} /> Edit
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                  onClick={(e) => { e.stopPropagation(); setUnlockTarget(row); }}
+                  title="Request permission to alter this previous term"
+                >
+                  <FiLock size={13} /> Unlock
+                </button>
+              )}
+            </div>
+          );
+        }
+        if (!canMutate) return null;
+        return (
+          <div className="apex-table-row-actions">
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-primary"
+              onClick={(e) => { e.stopPropagation(); openEdit(row); }}
+              title="Edit"
+            >
+              <FiEdit2 size={14} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-danger"
+              disabled={deletingId === row.id}
+              onClick={(e) => { e.stopPropagation(); handleDelete(row); }}
+              title="Delete"
+            >
+              {deletingId === row.id ? '…' : <FiTrash2 size={14} />}
+            </button>
+          </div>
+        );
+      },
     }] : []),
   ];
 
@@ -231,7 +293,14 @@ export function Terms() {
             data={terms}
             loading={isLoading}
             scrollable
-            onRowClick={canMutate ? openEdit : undefined}
+            onRowClick={(row) => {
+              if (row.is_previous) {
+                if (unlockTokensById[String(row.id)]) openEdit(row);
+                else setUnlockTarget(row);
+                return;
+              }
+              if (canMutate) openEdit(row);
+            }}
             emptyState={(
               <ModuleEmptyState
                 title={creationLocked ? 'Active term in progress' : 'No terms configured'}
@@ -305,6 +374,13 @@ export function Terms() {
           </div>
         </div>
       </Modal>
+
+      <PeriodUnlockRequestModal
+        show={Boolean(unlockTarget)}
+        onHide={() => setUnlockTarget(null)}
+        periodType="term"
+        periodRecord={unlockTarget}
+      />
     </div>
   );
 }

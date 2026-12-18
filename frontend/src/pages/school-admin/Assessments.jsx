@@ -445,21 +445,22 @@ export function Assessments() {
                   </div>
                 )}
 
-                <div className="form-check mb-3">
-                  <input
-                    type="checkbox"
-                    className="form-check-input"
-                    id="issueCertificates"
-                    checked={issueCertificates}
-                    onChange={(e) => setIssueCertificates(e.target.checked)}
-                  />
-                  <label className="form-check-label small" htmlFor="issueCertificates">
-                    Prepare certificates for graduates on commit
-                  </label>
-                </div>
-
                 {canPromote && (
-                  <div className="d-flex flex-wrap gap-2">
+                  <>
+                    <div className="form-check mb-3">
+                      <input
+                        type="checkbox"
+                        className="form-check-input"
+                        id="issueCertificates"
+                        checked={issueCertificates}
+                        onChange={(e) => setIssueCertificates(e.target.checked)}
+                      />
+                      <label className="form-check-label small" htmlFor="issueCertificates">
+                        Prepare certificates for graduates on commit
+                      </label>
+                    </div>
+
+                    <div className="d-flex flex-wrap gap-2">
                     <button type="button" className="btn btn-outline-primary btn-sm" disabled={busy} onClick={runPreview}>
                       Dry-run preview
                     </button>
@@ -480,6 +481,7 @@ export function Assessments() {
                       <FiRotateCcw size={14} /> Undo
                     </button>
                   </div>
+                  </>
                 )}
                 {preview?.preview && (
                   <div className="alert alert-info small mt-3 mb-0">

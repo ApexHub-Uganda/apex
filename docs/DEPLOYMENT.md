@@ -75,10 +75,18 @@ See `.env.example` for all configuration options. Critical production settings:
 - `ALLOWED_HOSTS` — Your domain(s)
 - `DATABASE_URL` — PostgreSQL connection string
 - `REDIS_URL` — Redis connection string
+- `CELERY_BROKER_URL` — Celery broker URL (use a separate Redis logical database from cache where appropriate)
+- `USE_REDIS_CACHE` — `1` to use Redis in Django (pytest always uses isolated local memory)
+- `APEX_ENV` — environment name used for cache and Celery queue defaults (`development`, `staging`, or `production`)
+- `CACHE_KEY_PREFIX` — environment-specific cache namespace (for example `apexhub:staging`)
+- `CELERY_TASK_DEFAULT_QUEUE` — environment-specific Celery queue name
+- `TENANT_REPORT_RATE` — tenant-wide rate for expensive report endpoints (default `20/minute`)
 - Payment gateway keys when ready
 - `INTEGRATION_LIVE_DISPATCH` — set `True` only after email/SMS/WhatsApp provider credentials and HTTP dispatch are configured ([BROADCAST_INTEGRATIONS.md](BROADCAST_INTEGRATIONS.md))
 
 ## Celery Workers
+
+The Docker Compose stack starts one worker and one beat scheduler. The Redis port is bound to host loopback for local tools; application containers use the private Compose network. For manual/native development, start Redis and run these from `backend/`:
 
 ```bash
 celery -A apex_hub worker -l info
@@ -89,7 +97,7 @@ celery -A apex_hub beat -l info
 
 - API: `GET /api/v1/platform/health/`
 - Database: Included in health endpoint
-- Redis: Included in health endpoint
+- Cache and Redis: Included in health endpoint; when Redis caching is disabled, the response reports the active cache backend and `redis_configured: false`.
 
 ## Backup
 

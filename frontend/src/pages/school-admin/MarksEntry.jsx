@@ -518,28 +518,30 @@ export function MarksEntry({ context = 'examinations' }) {
 
           {isAssignments && selection.school_class && (
             <>
-              <div className="col-12 col-sm-6 col-xl-4">
-                <label className="form-label small fw-semibold" htmlFor="assignment-name">
-                  Assignment name <span className="text-danger">*</span>
-                </label>
-                <input
-                  id="assignment-name"
-                  type="text"
-                  className="form-control"
-                  placeholder="e.g. Assignment 1"
-                  value={assignmentName}
-                  onChange={(e) => {
-                    setAssignmentName(e.target.value);
-                    setSelection((prev) => ({ ...prev, assessment: '' }));
-                    setScores({});
-                    setRemarks({});
-                  }}
-                />
-              </div>
+              {canManage && (
+                <div className="col-12 col-sm-6 col-xl-4">
+                  <label className="form-label small fw-semibold" htmlFor="assignment-name">
+                    Assignment name <span className="text-danger">*</span>
+                  </label>
+                  <input
+                    id="assignment-name"
+                    type="text"
+                    className="form-control"
+                    placeholder="e.g. Assignment 1"
+                    value={assignmentName}
+                    onChange={(e) => {
+                      setAssignmentName(e.target.value);
+                      setSelection((prev) => ({ ...prev, assessment: '' }));
+                      setScores({});
+                      setRemarks({});
+                    }}
+                  />
+                </div>
+              )}
               {assessments.length > 0 && (
                 <div className="col-12 col-sm-6 col-xl-4">
                   <label className="form-label small fw-semibold" htmlFor="assessment">
-                    Or pick existing
+                    {canManage ? 'Or pick existing' : 'Assignment'}
                   </label>
                   <select
                     id="assessment"
@@ -554,16 +556,23 @@ export function MarksEntry({ context = 'examinations' }) {
                   </select>
                 </div>
               )}
-              <div className="col-12 col-sm-6 col-xl-4 d-flex align-items-end">
-                <button
-                  type="button"
-                  className="btn btn-outline-primary w-100"
-                  onClick={openAssignment}
-                  disabled={openingAssessment || !assignmentName.trim()}
-                >
-                  {openingAssessment ? 'Opening…' : 'Open assignment'}
-                </button>
-              </div>
+              {canManage && (
+                <div className="col-12 col-sm-6 col-xl-4 d-flex align-items-end">
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary w-100"
+                    onClick={openAssignment}
+                    disabled={openingAssessment || !assignmentName.trim()}
+                  >
+                    {openingAssessment ? 'Opening…' : 'Open assignment'}
+                  </button>
+                </div>
+              )}
+              {!canManage && assessments.length === 0 && (
+                <div className="col-12">
+                  <p className="text-muted small mb-0">No assignments recorded for this class yet.</p>
+                </div>
+              )}
             </>
           )}
 

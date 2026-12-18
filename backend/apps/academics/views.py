@@ -352,9 +352,124 @@ class StreamViewSet(AcademicScopeMixin, BaseModelViewSet):
             perms.append(
                 RequiresAnyFeature("classes", "student_management")(),
             )
+        elif getattr(self, "action", None) == "move_students":
+            perms.append(
+                RequiresAnyFeature("classes", "student_management")(),
+            )
         else:
             perms.append(RequiresFeature("classes")())
         return perms
+
+    @action(detail=True, methods=["post"], url_path="move-students")
+    def move_students(self, request, pk=None):
+        from django.db import transaction
+        from apps.students.models import Student
+
+        stream = self.get_object()
+        if not user_can_write_classes(request.user):
+            return Response(
+                {"success": False, "message": "You do not have permission to move learners between streams."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        target_stream_id = request.data.get("target_stream")
+        student_ids = request.data.get("student_ids")
+        move_all = bool(request.data.get("move_all"))
+        delete_stream_after = bool(request.data.get("delete_stream_after"))
+
+        target_stream = None
+        if target_stream_id not in (None, "", "__none__"):
+            target_stream = Stream.objects.filter(
+                tenant=stream.tenant,
+                school_class_id=stream.school_class_id,
+                id=target_stream_id,
+                is_deleted=False,
+            ).first()
+            if target_stream is None:
+                return Response(
+                    {"success": False, "message": "Select a valid destination stream in the same class."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if target_stream.id == stream.id:
+                return Response(
+                    {"success": False, "message": "Destination stream must be different from the current stream."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        if not move_all and (not isinstance(student_ids, list) or not student_ids):
+            return Response(
+                {"success": False, "message": "Select at least one learner to move, or choose move all."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            base_qs = Student.objects.filter(
+                tenant=stream.tenant,
+                school_class_id=stream.school_class_id,
+                stream=stream,
+                is_deleted=False,
+                status="active",
+            )
+            move_qs = base_qs if move_all else base_qs.filter(id__in=student_ids)
+            moved_ids = list(move_qs.values_list("id", flat=True))
+            moved_count = len(moved_ids)
+            if moved_count == 0 and not delete_stream_after:
+                return Response(
+                    {"success": False, "message": "No matching active learners found in this stream."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if moved_count:
+                Student.objects.filter(id__in=moved_ids).update(
+                    stream=target_stream,
+                    updated_by=request.user,
+                )
+                ClassPrefect.objects.filter(
+                    tenant=stream.tenant,
+                    school_class_id=stream.school_class_id,
+                    stream=stream,
+                    student_id__in=moved_ids,
+                    is_deleted=False,
+                ).update(stream=target_stream, updated_by=request.user)
+
+            remaining_count = base_qs.count()
+            stream_deleted = False
+            if delete_stream_after:
+                if remaining_count:
+                    return Response(
+                        {
+                            "success": False,
+                            "message": (
+                                f"Cannot delete stream '{stream.name}' while "
+                                f"{remaining_count} active student(s) remain assigned."
+                            ),
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                stream.soft_delete(user=request.user)
+                ClassPrefect.objects.filter(
+                    tenant=stream.tenant,
+                    stream=stream,
+                    is_deleted=False,
+                ).update(is_deleted=True, updated_by=request.user)
+                stream_deleted = True
+
+        target_label = target_stream.name if target_stream else "Whole class (no stream)"
+        message = (
+            f"Moved {moved_count} learner(s) to {target_label} and deleted stream '{stream.name}'."
+            if stream_deleted
+            else f"Moved {moved_count} learner(s) to {target_label}."
+        )
+        return Response({
+            "success": True,
+            "message": message,
+            "data": {
+                "moved_count": moved_count,
+                "remaining_count": remaining_count,
+                "stream_deleted": stream_deleted,
+                "target_stream_name": target_label,
+            },
+        })
 
     @action(detail=False, methods=["get"], url_path="form-options")
     def form_options(self, request):

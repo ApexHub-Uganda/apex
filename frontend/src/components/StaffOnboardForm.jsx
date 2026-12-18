@@ -37,13 +37,13 @@ export function StaffOnboardForm({
   initialValues,
   submitLabel = 'Add Staff Member',
   mode = 'create',
-  adminMode = false,
+  readOnly = false,
 }) {
   const [savingLocal, setSavingLocal] = useState(false);
   const saving = savingProp ?? savingLocal;
   const { isSchoolAdmin } = useAuth();
-  const { canWriteModule } = usePermissions();
-  const canSubmit = adminMode || isSchoolAdmin || canWriteModule('human_resource') || canWriteModule('core_management');
+  const { canWriteFeature } = usePermissions();
+  const canSubmit = !readOnly && (isSchoolAdmin || canWriteFeature('staff_management'));
 
   const { register, handleSubmit, setValue, control, formState: { errors } } = useForm({
     defaultValues: {
@@ -107,6 +107,7 @@ export function StaffOnboardForm({
 
   return (
     <form onSubmit={handleSubmit(wrapSubmit)} className="staff-onboard-form">
+      <fieldset disabled={readOnly || !canSubmit} className="border-0 p-0 m-0">
       <Section title="Personal Information" icon={FiUser}>
         <Field label="First Name" required error={errors.first_name?.message}>
           <input className="form-control" {...register('first_name', { required: 'First name is required' })} />
@@ -175,7 +176,7 @@ export function StaffOnboardForm({
 
       <Section title="Employment & Role" icon={FiBriefcase}>
         <Field label="Employee ID" hint={mode === 'create' ? 'Leave blank to auto-generate' : 'Admin-managed identifier'} error={errors.employee_id?.message}>
-          <input className="form-control" placeholder="Auto-generated if empty" readOnly={mode === 'edit' && !adminMode} {...register('employee_id')} />
+          <input className="form-control" placeholder="Auto-generated if empty" readOnly={mode === 'edit' && !canSubmit} {...register('employee_id')} />
         </Field>
         <Field label="Dashboard Role" required error={errors.portal_role?.message}>
           <select className="form-select" {...register('portal_role', { required: true })}>
@@ -311,14 +312,14 @@ export function StaffOnboardForm({
       </Section>
 
       <PrivacyNotice className="mt-3 mb-1" />
-      <div className="d-flex justify-content-end gap-2 pt-2">
-        {!canSubmit && (
-          <span className="text-muted small align-self-center me-2">You do not have permission to add staff.</span>
-        )}
-        <button type="submit" className="btn btn-primary" disabled={saving || !canSubmit}>
-          {saving ? 'Saving…' : submitLabel}
-        </button>
-      </div>
+      </fieldset>
+      {!readOnly && canSubmit && (
+        <div className="d-flex justify-content-end gap-2 pt-2">
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {saving ? 'Saving…' : submitLabel}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

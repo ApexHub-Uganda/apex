@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FiArrowLeft, FiEdit2, FiPlus, FiSend, FiTrash2 } from 'react-icons/fi';
+import { FiArrowLeft, FiEdit2, FiLock, FiPlus, FiSend, FiTrash2, FiUnlock } from 'react-icons/fi';
 import PageHeader from './PageHeader';
 import DataTable from './DataTable';
 import SearchableSelect from './SearchableSelect';
 import ModuleEmptyState from './ModuleEmptyState';
 import CurrentRecordPanel from './CurrentRecordPanel';
+import PeriodUnlockRequestModal from './PeriodUnlockRequestModal';
 import { Modal } from './Modal';
 import StatusBadge from './StatusBadge';
 import { usePermissions } from '../hooks/usePermissions';
@@ -36,6 +37,7 @@ import {
   hrPositionsService,
   departmentsService,
   academicYearsService,
+  periodUnlockRequestsService,
   feePaymentsService,
   financialAccountsService,
 } from '../services/moduleService';
@@ -152,13 +154,16 @@ export function EntityListPage({
   config,
 }) {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { tenant } = useTenant();
   const schoolCurrency = tenant?.currency || 'UGX';
-  const { canWriteFeature, canWriteModule, isSchoolAdmin } = usePermissions();
+  const { canWriteFeature, isSchoolAdmin } = usePermissions();
   const isDepartmentFeature = featureKey === 'departments' || featureKey === 'hr_departments';
-  const canManage = isSchoolAdmin
+  const canManage = !config.readOnly && (
+    isSchoolAdmin
     || canWriteFeature(featureKey)
-    || (isDepartmentFeature && (canWriteModule('core_management') || canWriteModule('human_resource')));
+    || (isDepartmentFeature && (canWriteFeature('departments') || canWriteFeature('hr_departments')))
+  );
 
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -168,6 +173,7 @@ export function EntityListPage({
   const [deletingId, setDeletingId] = useState(null);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [endingCurrent, setEndingCurrent] = useState(false);
+  const [unlockTarget, setUnlockTarget] = useState(null);
 
   const listParams = config.listParams || {};
 
@@ -191,6 +197,28 @@ export function EntityListPage({
     config.singleton
     && (featureKey === 'academic_years' || featureKey === 'terms' || featureKey === 'examination_sessions'),
   );
+  const periodSingletonType = isPeriodSingleton
+    ? (featureKey === 'academic_years' ? 'academic_year' : featureKey === 'terms' ? 'term' : 'examination_session')
+    : null;
+  const { data: approvedUnlockData, refetch: refetchUnlockTokens } = useQuery({
+    queryKey: ['period-unlock-requests', periodSingletonType, 'approved'],
+    queryFn: () => periodUnlockRequestsService.list({ period_type: periodSingletonType, status: 'approved' }),
+    enabled: Boolean(periodSingletonType),
+  });
+  const unlockTokensById = useMemo(() => {
+    const map = {};
+    (approvedUnlockData?.requests || []).forEach((req) => {
+      if (req.period_id && req.unlock_token) {
+        map[String(req.period_id)] = req.unlock_token;
+      }
+    });
+    const urlToken = searchParams.get('unlock_token');
+    const urlPeriodId = searchParams.get('period_id');
+    if (urlToken && urlPeriodId) {
+      map[String(urlPeriodId)] = urlToken;
+    }
+    return map;
+  }, [approvedUnlockData?.requests, searchParams]);
   // Prefer API meta (includes school admin + DoS for exam sessions); always allow school admin
   const canMutatePeriods = Boolean(
     isSchoolAdmin
@@ -198,12 +226,20 @@ export function EntityListPage({
     || listMeta?.can_edit
     || listMeta?.school_admin_can_manage,
   );
-  const canCreate = canManage && config.creatable !== false && !creationLocked;
-  const canEditRecords = isPeriodSingleton
+  const canCreate = !config.readOnly && canManage && config.creatable !== false && !creationLocked;
+  const canEditRecords = !config.readOnly && (isPeriodSingleton
     ? canMutatePeriods
-    : (canManage || isSchoolAdmin);
+    : (canManage || isSchoolAdmin));
   const canEditRows = canEditRecords && config.allowEdit !== false;
-  const isReadOnlyViewer = !canEditRecords;
+  const hasRowActionsColumn = Boolean(
+    (canEditRecords || (isPeriodSingleton && canManage))
+    && (
+      config.allowEdit !== false
+      || (config.deletable !== false && config.service?.delete)
+      || (config.rowActions && config.rowActions.length > 0)
+    ),
+  );
+  const isReadOnlyViewer = !canEditRecords && !config.readOnly;
   // Only hide the table for pure read-only viewers while a period is locked.
   // Managers always see the full list with Edit / End / Delete / status actions.
   const hideSingletonTable = Boolean(
@@ -419,50 +455,79 @@ export function EntityListPage({
         )),
       };
     }),
-    ...(canEditRecords ? [{
+    ...(hasRowActionsColumn ? [{
       key: 'actions',
       label: '',
       width: COL_WIDTH.actions,
       truncate: false,
-      render: (row) => (
-        <div className="apex-table-row-actions">
-          {(config.rowActions || [])
-            .filter((actionDef) => !actionDef.show || actionDef.show(row))
-            .map((actionDef) => (
-              <button
-                key={actionDef.key}
-                type="button"
-                className={`btn btn-sm ${actionDef.variant === 'primary' ? 'btn-primary' : actionDef.variant === 'warning' ? 'btn-warning' : 'btn-outline-primary'}`}
-                disabled={actionLoadingId === `${row.id}-${actionDef.key}`}
-                onClick={(e) => { e.stopPropagation(); handleRowAction(row, actionDef); }}
-                title={actionDef.label}
-              >
-                {actionLoadingId === `${row.id}-${actionDef.key}`
-                  ? '…'
-                  : (actionDef.showLabel !== false ? actionDef.label : <FiSend size={14} />)}
-              </button>
-            ))}
-          {config.allowEdit !== false && <button
-            type="button"
-            className="btn btn-sm btn-outline-primary"
-            onClick={(e) => { e.stopPropagation(); openEdit(row); }}
-            title="Edit"
-          >
-            <FiEdit2 size={14} />
-          </button>}
-          {config.deletable !== false && config.service?.delete && (
-            <button
+      render: (row) => {
+        if (isPeriodSingleton && row.is_previous) {
+          const unlockToken = unlockTokensById[String(row.id)];
+          return (
+            <div className="apex-table-row-actions">
+              {unlockToken ? (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-warning d-inline-flex align-items-center gap-1"
+                  onClick={(e) => { e.stopPropagation(); openEdit(row); }}
+                  title="Edit using approved unlock token"
+                >
+                  <FiUnlock size={13} /> Edit
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                  onClick={(e) => { e.stopPropagation(); setUnlockTarget(row); }}
+                  title="Request permission to alter this previous period"
+                >
+                  <FiLock size={13} /> Unlock
+                </button>
+              )}
+            </div>
+          );
+        }
+        if (!canEditRecords) return null;
+        return (
+          <div className="apex-table-row-actions">
+            {(config.rowActions || [])
+              .filter((actionDef) => !actionDef.show || actionDef.show(row))
+              .map((actionDef) => (
+                <button
+                  key={actionDef.key}
+                  type="button"
+                  className={`btn btn-sm ${actionDef.variant === 'primary' ? 'btn-primary' : actionDef.variant === 'warning' ? 'btn-warning' : 'btn-outline-primary'}`}
+                  disabled={actionLoadingId === `${row.id}-${actionDef.key}`}
+                  onClick={(e) => { e.stopPropagation(); handleRowAction(row, actionDef); }}
+                  title={actionDef.label}
+                >
+                  {actionLoadingId === `${row.id}-${actionDef.key}`
+                    ? '…'
+                    : (actionDef.showLabel !== false ? actionDef.label : <FiSend size={14} />)}
+                </button>
+              ))}
+            {config.allowEdit !== false && <button
               type="button"
-              className="btn btn-sm btn-outline-danger"
-              disabled={deletingId === row.id}
-              onClick={(e) => { e.stopPropagation(); handleDelete(row); }}
-              title="Delete"
+              className="btn btn-sm btn-outline-primary"
+              onClick={(e) => { e.stopPropagation(); openEdit(row); }}
+              title="Edit"
             >
-              {deletingId === row.id ? '…' : <FiTrash2 size={14} />}
-            </button>
-          )}
-        </div>
-      ),
+              <FiEdit2 size={14} />
+            </button>}
+            {config.deletable !== false && config.service?.delete && (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-danger"
+                disabled={deletingId === row.id}
+                onClick={(e) => { e.stopPropagation(); handleDelete(row); }}
+                title="Delete"
+              >
+                {deletingId === row.id ? '…' : <FiTrash2 size={14} />}
+              </button>
+            )}
+          </div>
+        );
+      },
     }] : []),
   ];
 
@@ -488,7 +553,13 @@ export function EntityListPage({
       }
       if (payload.paper === '') delete payload.paper;
       if (editing) {
-        await config.service.update(editing.id, payload);
+        const token = isPeriodSingleton && editing.is_previous ? unlockTokensById[String(editing.id)] : '';
+        const options = token ? { headers: { 'X-Period-Unlock-Token': token } } : {};
+        await config.service.update(editing.id, payload, options);
+        if (token) {
+          if (searchParams.get('unlock_token')) setSearchParams({});
+          await refetchUnlockTokens();
+        }
         notify.success(`${title} updated.`);
       } else {
         await config.service.create(payload);
@@ -688,7 +759,14 @@ export function EntityListPage({
             scrollable={isPeriodSingleton || columns.length >= 8}
             searchPlaceholder={`Search ${title.toLowerCase()} by name, code, student, reference…`}
             searchKeys={config.searchKeys || null}
-            onRowClick={canEditRows ? openEdit : undefined}
+            onRowClick={(row) => {
+              if (isPeriodSingleton && row.is_previous) {
+                if (unlockTokensById[String(row.id)]) openEdit(row);
+                else setUnlockTarget(row);
+                return;
+              }
+              if (canEditRows) openEdit(row);
+            }}
             emptyState={(
               <ModuleEmptyState
                 title={
@@ -748,6 +826,15 @@ export function EntityListPage({
           ))}
         </div>
       </Modal>
+
+      {isPeriodSingleton && periodSingletonType && (
+        <PeriodUnlockRequestModal
+          show={Boolean(unlockTarget)}
+          onHide={() => setUnlockTarget(null)}
+          periodType={periodSingletonType}
+          periodRecord={unlockTarget}
+        />
+      )}
     </div>
   );
 }

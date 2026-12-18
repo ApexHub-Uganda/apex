@@ -51,7 +51,7 @@ export function SuperAdminLayout() {
               </motion.div>
             </AnimatePresence>
           </main>
-          <div className="px-3 px-lg-4 py-2 text-end"><PrivacyFooterLinks /></div>
+          <div className="apex-dashboard-privacy-footer"><PrivacyFooterLinks /></div>
         </div>
       </div>
     </CurrencyDisplayProvider>

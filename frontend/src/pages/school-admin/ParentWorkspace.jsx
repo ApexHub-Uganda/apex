@@ -17,7 +17,8 @@ export function ParentWorkspace() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const isEdit = Boolean(parentId && parentId !== 'new');
-  const { canReadDeleteUser, canWriteDeleteUser } = usePermissions();
+  const { isSchoolAdmin, canWriteFeature, canReadDeleteUser, canWriteDeleteUser } = usePermissions();
+  const canManage = isSchoolAdmin || canWriteFeature('parent_management');
   const [studentSearch, setStudentSearch] = useState('');
   const [linking, setLinking] = useState(false);
 
@@ -27,11 +28,12 @@ export function ParentWorkspace() {
     enabled: isEdit,
   });
 
-  const { data: students = [] } = useQuery({
-    queryKey: ['students'],
+  const { data: studentsData } = useQuery({
+    queryKey: ['students', 'parent-linking'],
     queryFn: () => studentsService.list(),
-    enabled: isEdit,
+    enabled: isEdit && canManage,
   });
+  const students = Array.isArray(studentsData) ? studentsData : [];
 
   const invalidateParentData = async () => {
     await Promise.all([
@@ -114,13 +116,25 @@ export function ParentWorkspace() {
     );
   }
 
+  if (!isEdit && !canManage) {
+    return (
+      <WorkspaceShell backTo="/school-admin/parents" backLabel="Parents" title="Access restricted">
+        <div className="alert alert-warning">
+          You do not have write permission to add parent or guardian records.
+        </div>
+      </WorkspaceShell>
+    );
+  }
+
   return (
     <WorkspaceShell
       backTo="/school-admin/parents"
       backLabel="Parents"
-      title={isEdit ? `Edit ${parent?.full_name || 'Parent'}` : 'Add Parent / Guardian'}
+      title={isEdit ? (canManage ? `Edit ${parent?.full_name || 'Parent'}` : (parent?.full_name || 'Parent Profile')) : 'Add Parent / Guardian'}
       subtitle={isEdit
-        ? 'Update contact details and manage learner links for this guardian'
+        ? (canManage
+          ? 'Update contact details and manage learner links for this guardian'
+          : 'View contact details and linked learners for this guardian')
         : 'Contact details, mobile money number, and fee payer designation'}
     >
       <ParentForm
@@ -129,54 +143,57 @@ export function ParentWorkspace() {
         initialValues={isEdit ? parent : undefined}
         onSubmit={handleSubmit}
         submitLabel={isEdit ? 'Save parent profile' : 'Add parent'}
+        readOnly={isEdit && !canManage}
       />
 
       {isEdit && (
         <div className="apex-card p-3 p-md-4 mt-4">
           <h6 className="fw-bold mb-3">Learner Matching</h6>
           <div className="row g-4">
-            <div className="col-lg-6">
-              <label className="form-label small fw-medium">Search learners to link</label>
-              <input
-                type="search"
-                className="form-control mb-2"
-                placeholder="Search by name, admission no., or class…"
-                value={studentSearch}
-                onChange={(e) => setStudentSearch(e.target.value)}
-                autoComplete="off"
-              />
-              <p className="form-text mb-2">
-                {linkableStudents.length} available
-                {q ? ' matching your search' : ''}.
-                {!q && linkableStudents.length > 40 ? ' Type to filter the full list.' : ''}
-              </p>
-              <div className="list-group" style={{ maxHeight: 280, overflowY: 'auto' }}>
-                {visibleLinkable.map((s) => (
-                  <div key={s.id} className="list-group-item d-flex justify-content-between align-items-center">
-                    <div>
-                      <div className="fw-medium">{s.full_name}</div>
-                      <div className="small text-muted">
-                        {s.admission_number}{s.class_name ? ` · ${s.class_name}` : ''}
+            {canManage && (
+              <div className="col-lg-6">
+                <label className="form-label small fw-medium">Search learners to link</label>
+                <input
+                  type="search"
+                  className="form-control mb-2"
+                  placeholder="Search by name, admission no., or class…"
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                  autoComplete="off"
+                />
+                <p className="form-text mb-2">
+                  {linkableStudents.length} available
+                  {q ? ' matching your search' : ''}.
+                  {!q && linkableStudents.length > 40 ? ' Type to filter the full list.' : ''}
+                </p>
+                <div className="list-group" style={{ maxHeight: 280, overflowY: 'auto' }}>
+                  {visibleLinkable.map((s) => (
+                    <div key={s.id} className="list-group-item d-flex justify-content-between align-items-center">
+                      <div>
+                        <div className="fw-medium">{s.full_name}</div>
+                        <div className="small text-muted">
+                          {s.admission_number}{s.class_name ? ` · ${s.class_name}` : ''}
+                        </div>
                       </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-primary"
+                        disabled={linking}
+                        onClick={() => handleLinkStudent(s.id)}
+                      >
+                        <FiLink size={14} /> Link
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-primary"
-                      disabled={linking}
-                      onClick={() => handleLinkStudent(s.id)}
-                    >
-                      <FiLink size={14} /> Link
-                    </button>
-                  </div>
-                ))}
-                {linkableStudents.length === 0 && (
-                  <div className="list-group-item text-muted small">
-                    {q ? 'No learners match your search.' : 'No learners available to link.'}
-                  </div>
-                )}
+                  ))}
+                  {linkableStudents.length === 0 && (
+                    <div className="list-group-item text-muted small">
+                      {q ? 'No learners match your search.' : 'No learners available to link.'}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-            <div className="col-lg-6">
+            )}
+            <div className={canManage ? 'col-lg-6' : 'col-12'}>
               <DataTable
                 columns={[
                   { key: 'admission_number', label: 'Admission No.', accessor: 'admission_number' },
@@ -187,7 +204,7 @@ export function ParentWorkspace() {
                     label: 'Status',
                     render: (row) => (row.status ? <StatusBadge status={row.status} /> : '—'),
                   },
-                  {
+                  ...(canManage ? [{
                     key: 'actions',
                     label: '',
                     render: (row) => (
@@ -200,7 +217,7 @@ export function ParentWorkspace() {
                         <FiX size={14} />
                       </button>
                     ),
-                  },
+                  }] : []),
                 ]}
                 data={parent?.children || []}
                 emptyState={<p className="text-muted small mb-0">No learners linked to this parent yet.</p>}

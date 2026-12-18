@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  FiChevronDown, FiChevronRight, FiLayers, FiPlus, FiUsers,
+  FiChevronDown, FiChevronRight, FiLayers, FiPlus, FiTrash2, FiUsers,
 } from 'react-icons/fi';
 import PageHeader from '../../components/PageHeader';
 import ModuleEmptyState from '../../components/ModuleEmptyState';
@@ -35,7 +35,7 @@ const CURRICULUM_OPTIONS = [
 
 const EMPTY_FORM = {
   name: '', code: '', academic_year: '', level_type: '', curriculum: 'uneb',
-  section: '', class_teacher: '', capacity: 40, room: '',
+  section: '', class_teacher: '', capacity: 40, room: '', streams: [],
 };
 
 export function Classes() {
@@ -107,6 +107,12 @@ export function Classes() {
         class_teacher: detail.class_teacher || '',
         capacity: detail.capacity || 40,
         room: detail.room || '',
+        streams: (detail.streams || row.streams || []).map((s) => ({
+          id: s.id,
+          name: s.name || '',
+          capacity: s.capacity ?? detail.capacity ?? 40,
+          class_teacher: s.class_teacher || '',
+        })),
       });
       setShowModal(true);
     } catch (err) {
@@ -160,9 +166,18 @@ export function Classes() {
   const handleSave = async () => {
     setSaving(true);
     try {
+      const streamsPayload = (form.streams || [])
+        .filter((s) => String(s.name || '').trim())
+        .map((s) => ({
+          ...(s.id ? { id: s.id } : {}),
+          name: String(s.name).trim(),
+          capacity: Number(s.capacity) || Number(form.capacity) || 40,
+          class_teacher: s.class_teacher || null,
+        }));
       const payload = {
         ...form,
         class_teacher: form.class_teacher || null,
+        streams: streamsPayload,
       };
       if (editing) {
         await classesService.update(editing.id, payload);
@@ -171,8 +186,12 @@ export function Classes() {
         await classesService.create(payload);
         notify.success('Class created.');
       }
-      await queryClient.invalidateQueries({ queryKey: ['classes-overview'] });
-      await queryClient.invalidateQueries({ queryKey: ['classes'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['classes-overview'] }),
+        queryClient.invalidateQueries({ queryKey: ['classes'] }),
+        queryClient.invalidateQueries({ queryKey: ['class-hub'] }),
+        queryClient.invalidateQueries({ queryKey: ['streams'] }),
+      ]);
       setShowModal(false);
     } catch (err) {
       notify.error(extractApiError(err, 'Unable to save class.'));
@@ -372,6 +391,97 @@ export function Classes() {
           <div className="col-md-8">
             <label className="form-label small fw-medium">Room</label>
             <input className="form-control" value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} placeholder="Room number or block" />
+          </div>
+
+          <div className="col-12 border-top pt-3 mt-3">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <div>
+                <div className="small fw-semibold">Streams (optional)</div>
+                <div className="text-muted" style={{ fontSize: '0.78rem' }}>
+                  Add one or more streams (e.g. East, West, A, B), or leave empty if this class has no streams.
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                onClick={() => setForm((prev) => ({
+                  ...prev,
+                  streams: [
+                    ...(prev.streams || []),
+                    { name: '', capacity: prev.capacity || 40, class_teacher: '' },
+                  ],
+                }))}
+              >
+                <FiPlus size={14} /> Add stream
+              </button>
+            </div>
+            {(form.streams || []).length > 0 && (
+              <div className="d-flex flex-column gap-2">
+                {form.streams.map((stream, index) => (
+                  <div className="row g-2 align-items-center" key={stream.id || `new-${index}`}>
+                    <div className="col-md-5">
+                      <input
+                        className="form-control form-control-sm"
+                        placeholder="Stream name (e.g. East)"
+                        value={stream.name}
+                        onChange={(e) => setForm((prev) => ({
+                          ...prev,
+                          streams: prev.streams.map((item, i) => (
+                            i === index ? { ...item, name: e.target.value } : item
+                          )),
+                        }))}
+                      />
+                    </div>
+                    <div className="col-md-2">
+                      <input
+                        type="number"
+                        min={1}
+                        className="form-control form-control-sm"
+                        placeholder="Cap."
+                        title="Stream capacity"
+                        value={stream.capacity}
+                        onChange={(e) => setForm((prev) => ({
+                          ...prev,
+                          streams: prev.streams.map((item, i) => (
+                            i === index ? { ...item, capacity: Number(e.target.value) } : item
+                          )),
+                        }))}
+                      />
+                    </div>
+                    <div className="col-md-4">
+                      <select
+                        className="form-select form-select-sm"
+                        value={stream.class_teacher || ''}
+                        onChange={(e) => setForm((prev) => ({
+                          ...prev,
+                          streams: prev.streams.map((item, i) => (
+                            i === index ? { ...item, class_teacher: e.target.value } : item
+                          )),
+                        }))}
+                      >
+                        <option value="">Stream teacher (optional)</option>
+                        {teachers.map((teacher) => (
+                          <option key={teacher.value} value={teacher.value}>{teacher.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-md-1 text-end">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-danger"
+                        title="Remove stream"
+                        onClick={() => setForm((prev) => ({
+                          ...prev,
+                          streams: prev.streams.filter((_, i) => i !== index),
+                        }))}
+                      >
+                        <FiTrash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </Modal>

@@ -332,6 +332,19 @@
           "sort_order": 0
         },
         {
+          "feature_key": "admission_setup",
+          "feature_name": "Admission Setup",
+          "description": "Configure public directory visibility, admission periods, opportunities, and application forms.",
+          "nav_key": "admissions",
+          "route_path": "/school-admin/admissions/configuration",
+          "icon": "FiSettings",
+          "show_in_nav": true,
+          "show_on_dashboard": false,
+          "widget_key": "",
+          "dashboard_label": "",
+          "sort_order": 1
+        },
+        {
           "feature_key": "admitted_students",
           "feature_name": "Admitted Students",
           "description": "View students admitted through the admissions pipeline.",
@@ -1750,6 +1763,7 @@
       "classes",
       "subjects",
       "admissions",
+      "admission_setup",
       "admitted_students",
       "admission_vacancies",
       "student_attendance",
@@ -1774,6 +1788,7 @@
       "homework",
       "assignments",
       "admissions",
+      "admission_setup",
       "admitted_students",
       "admission_vacancies",
       "student_documents",
@@ -1813,6 +1828,7 @@
       "homework",
       "assignments",
       "admissions",
+      "admission_setup",
       "admitted_students",
       "admission_vacancies",
       "student_documents",

@@ -12,7 +12,8 @@ export function PrivacyFooterLinks({ className = '' }) {
   return (
     <nav aria-label="Privacy information" className={`small ${className}`.trim()}>
       <a href={privacyPageUrl()}>Privacy</a><span aria-hidden="true"> · </span>
-      <a href={privacyPageUrl('cookies-policy.html')}>Cookies and browser storage</a>
+      <a href={privacyPageUrl('cookies-policy.html')}>Cookies</a><span aria-hidden="true"> · </span>
+      <button type="button" className="privacy-cookie-settings-link" onClick={() => window.dispatchEvent(new Event('apex:open-consent-settings'))}>Cookie settings</button>
     </nav>
   );
 }

@@ -7,8 +7,9 @@
 
 - The browser client is a Vite-built React SPA. Vite fingerprints emitted production assets; React Query (`@tanstack/react-query`) is the shared in-memory query cache. No query-cache persistence plugin or service worker was found.
 - The frontend Nginx configuration enables gzip. It now gives long immutable caching only to hash-shaped files under `/assets/`, short revalidation to unversioned public files, and revalidation to the SPA HTML shell.
-- Django serves static files through WhiteNoise `CompressedManifestStaticFilesStorage`. Redis is available for the Django cache only when `USE_REDIS_CACHE=1` in a non-debug deployment; local development and tests use local memory. Redis is not made mandatory by this work.
-- Existing server caches include subscription/tenant flags, navigation/modules, dashboard widgets, role permissions, and currency rates. These use short TTLs and existing invalidation functions; cache backends are not persisted to browser storage.
+- Django serves static files through WhiteNoise `CompressedManifestStaticFilesStorage`. `USE_REDIS_CACHE=1` selects the shared Django Redis cache in development and production; pytest always uses isolated local memory. The checked-in Compose stack enables Redis caching by default and starts Celery worker/beat services. Native local development can use either `USE_REDIS_CACHE=0` for in-process memory or `USE_REDIS_CACHE=1` with Redis available at `REDIS_URL`.
+- Existing server caches include subscription/tenant flags, navigation/modules, dashboard widgets, role permissions, and currency rates. Tenant-owned entries are keyed with tenant IDs, use short TTLs, and are invalidated by their owner services. Cache keys also receive an environment prefix and key version so development and production namespaces do not collide when sharing a Redis service. Cache backends are not persisted to browser storage.
+- Expensive finance, HR, library, hostel, attendance, and revenue report endpoints retain their existing authorization and additionally share a tenant-wide request budget (`TENANT_REPORT_RATE`, default `20/minute`). DRF per-user and anonymous throttles remain enabled. Redis makes these limits shared across app workers; local-memory mode is process-local and intended for single-process development/testing.
 - No service worker, analytics tag, advertising pixel, or browser query-cache persister was found. The Google Identity Services client is loaded for the user-selected Google sign-in flow.
 
 ## Changes made
@@ -50,13 +51,15 @@ No production browser session or reachable PostgreSQL server was available to me
 
 1. Build and deploy the frontend together with the applicable Nginx SPA config. Keep the HTML shell revalidating and preserve fingerprinted filenames from the Vite build output.
 2. Deploy Django with the new middleware. Confirm API responses include the no-store policy through both direct backend and Nginx/Vite proxy paths.
-3. Enable Redis only where the deployment already provisions it and sets `USE_REDIS_CACHE=1`; use the existing cache invalidation services when tenant plans, permissions, or settings change.
+3. Set `REDIS_URL`, `CELERY_BROKER_URL`, `USE_REDIS_CACHE`, `CACHE_KEY_PREFIX`, and (if desired) `TENANT_REPORT_RATE` per environment. The Compose defaults enable Redis caching and one Celery worker plus one beat scheduler. Run only one beat scheduler per environment.
 4. Test account/role changes in multiple tabs, tenant switches, consent rejection/withdrawal, and new frontend deployment URLs.
 5. Before policy approval, inspect real production `Set-Cookie` headers and browser storage with Google sign-in, normal login, logout, password reset, and the school's deployed hosting/CDN configuration.
 
 ## Known follow-up work
 
 - Capture production Core Web Vitals and API/database profiles before adding server-side caching to dashboard aggregates or tenant-specific API data. Avoid adding TTL caches without a proven invalidation event.
+- The current report budget limits request frequency but reports still execute synchronously. Before workloads grow, move the heaviest exports to tenant-scoped asynchronous jobs with queue fairness, bounded concurrency, cancellation, and per-tenant queue/latency metrics. Celery health currently is not probed by the public health endpoint.
+- Cache hit/miss and per-tenant resource telemetry still needs a production-grade metrics destination; do not treat the health endpoint or per-tenant throttle as resource monitoring.
 - Run a browser-level consent test in a deployment that can inspect network requests and browser cookies. The current application has no optional analytics/marketing integration to block.
 - Consider further chunking only from bundle-analysis evidence; the route boundaries provide a safer first split without introducing dependencies.
 - The on-device consent record is not a server audit ledger. If Apex Hub requires durable evidence tied to an account or legal basis, design that separately with data-protection review.

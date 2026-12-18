@@ -61,6 +61,7 @@ export function StudentForm({
   lockClassFields = false,
   lockedClassLabel = '',
   lockedStreamLabel = '',
+  readOnly = false,
 }) {
   const [saving, setSaving] = useState(false);
   const [activeSection, setActiveSection] = useState('identity');
@@ -146,6 +147,7 @@ export function StudentForm({
         ))}
       </div>
 
+      <fieldset disabled={readOnly} className="border-0 p-0 m-0">
       {activeSection === 'identity' && (
         <WorkspaceSection title="Student identity" description="Legal name, admission details, and national identifiers">
           <WorkspaceFieldGrid>
@@ -332,11 +334,14 @@ export function StudentForm({
       )}
 
       <PrivacyNotice className="mt-3 mb-0" />
-      <div className="d-flex justify-content-end mt-3 pt-3 border-top">
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Saving…' : submitLabel}
-        </button>
-      </div>
+      </fieldset>
+      {!readOnly && (
+        <div className="d-flex justify-content-end mt-3 pt-3 border-top">
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {saving ? 'Saving…' : submitLabel}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

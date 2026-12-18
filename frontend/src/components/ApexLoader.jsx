@@ -39,10 +39,11 @@ export function PageLoader({
   size = 'md',
   className = '',
   compact = false,
+  fullScreen = false,
 }) {
   return (
     <div
-      className={`apex-page-loader ${compact ? 'apex-page-loader--compact' : ''} ${className}`.trim()}
+      className={`apex-page-loader ${compact ? 'apex-page-loader--compact' : ''} ${fullScreen ? 'apex-page-loader--fullscreen' : ''} ${className}`.trim()}
     >
       <ApexLoader size={size} label={label} />
     </div>

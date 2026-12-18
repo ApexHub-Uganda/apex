@@ -23,12 +23,13 @@ const TABS = [
   { key: 'directory', label: 'Parent Directory' },
   { key: 'matching', label: 'Learner Matching' },
 ];
+const EMPTY_STUDENTS = [];
 
 export function Parents() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWriteModule } = usePermissions();
-  const canManage = canWriteModule('parent_management') || canWriteModule('core_management');
+  const { canWriteFeature } = usePermissions();
+  const canManage = canWriteFeature('parent_management');
   const [showImport, setShowImport] = useState(false);
   const [activeTab, setActiveTab] = useState('directory');
   const [selectedParentId, setSelectedParentId] = useState('');
@@ -60,11 +61,14 @@ export function Parents() {
     enabled: Boolean(selectedParentId),
   });
 
-  const { data: students = [] } = useQuery({
-    queryKey: ['students'],
+  const { data: studentsData } = useQuery({
+    queryKey: ['students', 'parent-linking'],
     queryFn: () => studentsService.list(),
     enabled: activeTab === 'matching',
   });
+  // Keep this query isolated from student table/workspace caches and tolerate
+  // a stale non-array value during cache hydration or an API shape transition.
+  const students = Array.isArray(studentsData) ? studentsData : EMPTY_STUDENTS;
 
   const linkedChildIds = useMemo(
     () => new Set((selectedParent?.children || []).map((c) => c.id)),

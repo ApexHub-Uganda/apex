@@ -59,11 +59,12 @@
 .apex-cookie-settings-trigger:focus-visible { outline: 3px solid color-mix(in srgb, var(--apex-primary, #0f766e) 35%, transparent); outline-offset: 2px; }
 .apex-cookie-actions .apex-cookie-primary { background: var(--apex-primary, #0f766e); color: #fff; }
 .apex-cookie-actions .apex-cookie-primary:hover { background: var(--apex-primary-dark, #0d5f58); }
-.apex-cookie-settings-trigger { position: fixed; z-index: 1400; left: 1rem; bottom: max(1rem, env(safe-area-inset-bottom)); display: inline-flex; align-items: center; min-height: 38px; padding: .4rem .8rem; border: 1px solid var(--apex-border, #dbe5e4); border-radius: 999px; background: var(--apex-surface, #fff); color: var(--apex-primary, #0f766e); box-shadow: 0 4px 16px rgb(15 23 42 / 10%); font: inherit; font-size: .78rem; font-weight: 650; cursor: pointer; transition: border-color 160ms ease, background 160ms ease; }
-.apex-cookie-settings-trigger:hover { border-color: var(--apex-primary, #0f766e); background: color-mix(in srgb, var(--apex-primary, #0f766e) 5%, var(--apex-surface, #fff)); }
+.privacy-cookie-settings-link { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.apex-cookie-settings-trigger { position: fixed; z-index: 1400; right: 1rem; bottom: max(.75rem, env(safe-area-inset-bottom)); display: inline-flex; align-items: center; min-height: 30px; padding: .3rem .55rem; border: 0; border-radius: 999px; background: transparent; color: var(--apex-text-muted, #58706e); opacity: .18; font: inherit; font-size: .72rem; cursor: pointer; transition: opacity 180ms ease, color 180ms ease; }
+.apex-cookie-settings-trigger:hover,.apex-cookie-settings-trigger:focus-visible { opacity: .85; color: var(--apex-primary, #0f766e); }
 
 [data-theme='dark'] .apex-cookie-panel { --apex-border: #2a3548; --apex-surface: #111827; --apex-text: #e8eef7; --apex-text-muted: #aab7c8; --apex-primary: #2dd4bf; --apex-primary-dark: #14b8a6; }
-[data-theme='dark'] .apex-cookie-settings-trigger { --apex-border: #334155; --apex-surface: #111827; --apex-primary: #2dd4bf; }
+[data-theme='dark'] .apex-cookie-settings-trigger { --apex-primary: #2dd4bf; }
 
 @media (max-width: 560px) {
   .apex-cookie-backdrop { align-items: end; padding: .55rem; }

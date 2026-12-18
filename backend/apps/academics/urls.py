@@ -85,6 +85,11 @@ from apps.academics.views import (
     TermViewSet,
     TimetableViewSet,
 )
+from apps.academics.unlock_views import (
+    PeriodUnlockRequestApproveView,
+    PeriodUnlockRequestListCreateView,
+    PeriodUnlockRequestRejectView,
+)
 
 router = DefaultRouter()
 router.register("years", AcademicYearViewSet, basename="academic-year")
@@ -159,5 +164,8 @@ urlpatterns = [
     path("timetables/exam/validate/", ExamTimetableValidateView.as_view(), name="exam-timetable-validate"),
     path("timetables/exam/publish/", ExamTimetablePublishView.as_view(), name="exam-timetable-publish"),
     path("timetables/exam/print.pdf", ExamTimetablePrintPdfView.as_view(), name="exam-timetable-print-pdf"),
+    path("period-unlock-requests/", PeriodUnlockRequestListCreateView.as_view(), name="period-unlock-request-list"),
+    path("period-unlock-requests/<uuid:pk>/approve/", PeriodUnlockRequestApproveView.as_view(), name="period-unlock-request-approve"),
+    path("period-unlock-requests/<uuid:pk>/reject/", PeriodUnlockRequestRejectView.as_view(), name="period-unlock-request-reject"),
     path("", include(router.urls)),
 ]

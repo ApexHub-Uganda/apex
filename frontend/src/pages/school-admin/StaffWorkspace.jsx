@@ -88,7 +88,8 @@ export function StaffWorkspace() {
   const { staffId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canReadDeleteUser, canWriteDeleteUser } = usePermissions();
+  const { isSchoolAdmin, canWriteFeature, canReadDeleteUser, canWriteDeleteUser } = usePermissions();
+  const canManage = isSchoolAdmin || canWriteFeature('staff_management');
   const isEdit = Boolean(staffId && staffId !== 'new');
 
   const { data: staff, isLoading, isError } = useQuery({
@@ -177,23 +178,35 @@ export function StaffWorkspace() {
     teacher: staff.teacher_profile || {},
   } : undefined;
 
+  if (!isEdit && !canManage) {
+    return (
+      <WorkspaceShell backTo="/school-admin/hr/staffs" backLabel="Staffs" title="Access restricted">
+        <div className="alert alert-warning">
+          You do not have write permission to add staff members.
+        </div>
+      </WorkspaceShell>
+    );
+  }
+
   return (
     <WorkspaceShell
       backTo="/school-admin/hr/staffs"
       backLabel="Staffs"
-      title={isEdit ? `Edit ${staff?.full_name || 'Staff Member'}` : 'Add Staff Member'}
+      title={isEdit ? (canManage ? `Edit ${staff?.full_name || 'Staff Member'}` : (staff?.full_name || 'Staff Profile')) : 'Add Staff Member'}
       subtitle={isEdit
-        ? 'Update employment records, role assignment, and portal access.'
+        ? (canManage
+          ? 'Update employment records, role assignment, and portal access.'
+          : 'View employment details and role assignment.')
         : 'Capture complete staff details with automated role and category assignment.'}
     >
       <div className="apex-card p-3 p-md-4">
         <StaffOnboardForm
           key={staffId || 'new'}
           mode={isEdit ? 'edit' : 'create'}
-          adminMode
           initialValues={initialValues}
           onSubmit={handleSubmit}
           submitLabel={isEdit ? 'Save staff profile' : 'Add staff member'}
+          readOnly={isEdit && !canManage}
         />
       </div>
 

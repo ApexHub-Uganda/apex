@@ -832,3 +832,59 @@ class SubjectCombination(BaseModel):
     class Meta:
         ordering = ["level", "code"]
         unique_together = [("tenant", "code")]
+
+
+class PeriodUnlockRequest(BaseModel):
+    """Explicit admin-approved, token-secured request to alter a previous academic period."""
+
+    PERIOD_ACADEMIC_YEAR = "academic_year"
+    PERIOD_TERM = "term"
+    PERIOD_EXAM_SESSION = "examination_session"
+    PERIOD_TYPE_CHOICES = [
+        (PERIOD_ACADEMIC_YEAR, "Academic Year"),
+        (PERIOD_TERM, "Term"),
+        (PERIOD_EXAM_SESSION, "Exam Session"),
+    ]
+
+    STATUS_PENDING = "pending"
+    STATUS_APPROVED = "approved"
+    STATUS_REJECTED = "rejected"
+    STATUS_USED = "used"
+    STATUS_EXPIRED = "expired"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_REJECTED, "Rejected"),
+        (STATUS_USED, "Used"),
+        (STATUS_EXPIRED, "Expired"),
+    ]
+
+    period_type = models.CharField(max_length=32, choices=PERIOD_TYPE_CHOICES, db_index=True)
+    period_id = models.UUIDField(db_index=True)
+    period_label = models.CharField(max_length=200)
+    requester = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="period_unlock_requests",
+    )
+    reason = models.TextField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
+    reviewed_by = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_period_unlock_requests",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True)
+    unlock_token = models.CharField(max_length=128, blank=True, db_index=True)
+    token_expires_at = models.DateTimeField(null=True, blank=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["tenant", "status", "created_at"]),
+            models.Index(fields=["tenant", "period_type", "period_id", "status"]),
+        ]

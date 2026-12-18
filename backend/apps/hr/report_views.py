@@ -5,15 +5,18 @@ from datetime import datetime
 
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.core.exports import csv_attachment_response, rows_from_summary
 from apps.core.permissions import IsStaffMember, RequiresFeature, TenantActivePermission
+from apps.core.throttles import TenantReportRateThrottle
 from apps.hr.reports import build_hr_reports
 
 
 class HRReportsView(APIView):
     permission_classes = [IsAuthenticated, IsStaffMember, TenantActivePermission]
+    throttle_classes = [AnonRateThrottle, UserRateThrottle, TenantReportRateThrottle]
 
     def get_permissions(self):
         perms = super().get_permissions()
