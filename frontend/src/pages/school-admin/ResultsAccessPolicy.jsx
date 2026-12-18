@@ -10,15 +10,18 @@ import { usePermissions } from '../../hooks/usePermissions';
 
 export function ResultsAccessPolicyPage() {
   const queryClient = useQueryClient();
-  const { isSchoolAdmin, canReadFeature } = usePermissions();
-  const canManage = isSchoolAdmin
+  const { isSchoolAdmin, canReadFeature, canWriteFeature } = usePermissions();
+  const canView = isSchoolAdmin
     || canReadFeature('bursar_workspace')
     || canReadFeature('assistant_bursar_workspace');
+  const canManage = isSchoolAdmin
+    || canWriteFeature('bursar_workspace')
+    || canWriteFeature('assistant_bursar_workspace');
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['results-access-policy'],
     queryFn: () => resultsAccessService.get(),
-    enabled: canManage,
+    enabled: canView,
   });
 
   const [schoolPercent, setSchoolPercent] = useState('100');
@@ -100,10 +103,10 @@ export function ResultsAccessPolicyPage() {
         ? <span className="badge text-bg-primary-subtle border text-primary">Custom</span>
         : <span className="text-muted small">Default</span>),
     },
-    {
+    ...(canManage ? [{
       key: 'actions',
       label: '',
-      render: (row) => canManage && (
+      render: (row) => (
         <button
           type="button"
           className="btn btn-sm btn-outline-primary"
@@ -123,10 +126,10 @@ export function ResultsAccessPolicyPage() {
           Save
         </button>
       ),
-    },
+    }] : []),
   ];
 
-  if (!canManage) {
+  if (!canView) {
     return (
       <div className="apex-card p-5 text-center">
         <FiShield size={28} className="text-muted mb-2" />
@@ -172,6 +175,7 @@ export function ResultsAccessPolicyPage() {
               step="0.01"
               className="form-control"
               value={schoolPercent}
+              disabled={!canManage}
               onChange={(e) => setSchoolPercent(e.target.value)}
             />
           </div>
@@ -182,30 +186,34 @@ export function ResultsAccessPolicyPage() {
                 className="form-check-input"
                 id="policy-active"
                 checked={schoolActive}
+                disabled={!canManage}
                 onChange={(e) => setSchoolActive(e.target.checked)}
               />
               <label className="form-check-label" htmlFor="policy-active">Policy active</label>
             </div>
           </div>
-          <div className="col-md-4">
+          <div className={canManage ? 'col-md-4' : 'col-md-6'}>
             <label className="form-label small fw-medium">Notes</label>
             <input
               className="form-control"
               value={schoolNotes}
+              disabled={!canManage}
               onChange={(e) => setSchoolNotes(e.target.value)}
               placeholder="Optional policy note for bursary team"
             />
           </div>
-          <div className="col-md-2">
-            <button
-              type="button"
-              className="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-1"
-              disabled={saveSchool.isPending || isLoading}
-              onClick={() => saveSchool.mutate()}
-            >
-              <FiSave size={14} /> Save
-            </button>
-          </div>
+          {canManage && (
+            <div className="col-md-2">
+              <button
+                type="button"
+                className="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-1"
+                disabled={saveSchool.isPending || isLoading}
+                onClick={() => saveSchool.mutate()}
+              >
+                <FiSave size={14} /> Save
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

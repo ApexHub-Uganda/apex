@@ -29,38 +29,47 @@ READ_ONLY = ["id", "tenant", "created_at", "updated_at", "created_by", "updated_
 
 
 class AcademicYearSerializer(serializers.ModelSerializer):
+    is_previous = serializers.SerializerMethodField()
+
     class Meta:
         model = AcademicYear
         fields = "__all__"
         read_only_fields = READ_ONLY
 
-    def validate(self, attrs: dict) -> dict:
-        if self.instance is None:
-            from apps.academics.singleton import assert_can_create_academic_year
+    def get_is_previous(self, obj) -> bool:
+        from apps.academics.singleton import period_is_previous
 
-            request = self.context.get("request")
-            tenant = getattr(request.user, "tenant", None) if request else None
-            if tenant is not None:
-                assert_can_create_academic_year(tenant)
+        return period_is_previous("academic_year", obj)
+
+    def validate(self, attrs: dict) -> dict:
+        from apps.academics.singleton import validate_academic_year_payload
+
+        request = self.context.get("request")
+        tenant = getattr(request.user, "tenant", None) if request else None
+        validate_academic_year_payload(tenant=tenant, attrs=attrs, instance=self.instance)
         return attrs
 
 
 class TermSerializer(serializers.ModelSerializer):
     academic_year_name = serializers.CharField(source="academic_year.name", read_only=True)
+    is_previous = serializers.SerializerMethodField()
 
     class Meta:
         model = Term
         fields = "__all__"
         read_only_fields = READ_ONLY
 
-    def validate(self, attrs: dict) -> dict:
-        if self.instance is None:
-            from apps.academics.singleton import assert_can_create_term
+    def get_is_previous(self, obj) -> bool:
+        from apps.academics.singleton import period_is_previous
 
-            request = self.context.get("request")
-            tenant = getattr(request.user, "tenant", None) if request else None
-            if tenant is not None:
-                assert_can_create_term(tenant)
+        return period_is_previous("term", obj)
+
+    def validate(self, attrs: dict) -> dict:
+        from apps.academics.singleton import validate_term_payload
+
+        request = self.context.get("request")
+        tenant = getattr(request.user, "tenant", None) if request else None
+        validate_term_payload(tenant=tenant, attrs=attrs, instance=self.instance)
         return attrs
 
 
@@ -90,6 +99,11 @@ class ClassSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True,
     )
+    streams = serializers.ListField(
+        child=serializers.DictField(),
+        required=False,
+        write_only=True,
+    )
 
     class Meta:
         model = Class
@@ -116,6 +130,154 @@ class ClassSerializer(serializers.ModelSerializer):
     def get_student_count(self, obj) -> int:
         return obj.students.filter(status="active").count()
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        active_streams = instance.streams.filter(is_deleted=False).select_related(
+            "class_teacher", "class_teacher__staff",
+        ).order_by("name")
+        data["streams"] = [
+            {
+                "id": str(s.id),
+                "name": s.name,
+                "capacity": s.capacity,
+                "class_teacher": str(s.class_teacher_id) if s.class_teacher_id else None,
+                "class_teacher_name": (
+                    s.class_teacher.staff.full_name
+                    if s.class_teacher_id and s.class_teacher and s.class_teacher.staff_id
+                    else None
+                ),
+            }
+            for s in active_streams
+        ]
+        return data
+
+    def _validate_streams_payload(self, raw_streams, *, tenant):
+        if raw_streams is None:
+            return None
+        cleaned = []
+        seen_names: set[str] = set()
+        teacher_ids = {
+            str(item.get("class_teacher"))
+            for item in raw_streams
+            if item.get("class_teacher")
+        }
+        teachers_by_id = {}
+        if teacher_ids and tenant is not None:
+            teachers_by_id = {
+                str(t.id): t
+                for t in Teacher.objects.filter(
+                    tenant=tenant,
+                    id__in=teacher_ids,
+                    is_deleted=False,
+                    staff__is_deleted=False,
+                    staff__status="active",
+                )
+            }
+
+        for item in raw_streams:
+            name = str(item.get("name") or "").strip()
+            if not name:
+                continue
+            key = name.lower()
+            if key in seen_names:
+                raise serializers.ValidationError({"streams": f"Duplicate stream name '{name}'."})
+            seen_names.add(key)
+
+            raw_cap = item.get("capacity")
+            try:
+                capacity = int(raw_cap) if raw_cap not in (None, "") else 40
+            except (TypeError, ValueError):
+                raise serializers.ValidationError({"streams": f"Invalid capacity for stream '{name}'."})
+            if capacity < 1:
+                raise serializers.ValidationError({"streams": f"Capacity for stream '{name}' must be at least 1."})
+
+            teacher_id = item.get("class_teacher") or None
+            teacher = None
+            if teacher_id:
+                teacher = teachers_by_id.get(str(teacher_id))
+                if teacher is None:
+                    raise serializers.ValidationError({"streams": f"Invalid stream teacher for '{name}'."})
+
+            cleaned.append({
+                "id": str(item["id"]) if item.get("id") else None,
+                "name": name,
+                "capacity": capacity,
+                "class_teacher": teacher,
+            })
+        return cleaned
+
+    def _sync_streams(self, instance, cleaned_streams, *, actor):
+        if cleaned_streams is None:
+            return
+        from apps.academics.services.class_teachers import _after_assignment_change
+
+        existing = {
+            str(s.id): s
+            for s in Stream.objects.filter(tenant=instance.tenant, school_class=instance, is_deleted=False)
+        }
+        keep_ids = {item["id"] for item in cleaned_streams if item.get("id") and item["id"] in existing}
+
+        for stream_id, stream in existing.items():
+            if stream_id in keep_ids:
+                continue
+            active_students = stream.students.filter(is_deleted=False, status="active").count()
+            if active_students:
+                raise serializers.ValidationError({
+                    "streams": (
+                        f"Cannot remove stream '{stream.name}' while "
+                        f"{active_students} active student(s) remain assigned."
+                    ),
+                })
+            previous_teacher = stream.class_teacher
+            stream.soft_delete(user=actor)
+            ClassPrefect.objects.filter(
+                tenant=instance.tenant,
+                stream=stream,
+                is_deleted=False,
+            ).update(is_deleted=True, updated_by=actor)
+            if previous_teacher:
+                _after_assignment_change(
+                    tenant=instance.tenant,
+                    teacher=None,
+                    previous=previous_teacher,
+                    actor=actor,
+                )
+
+        for item in cleaned_streams:
+            stream_id = item.get("id")
+            if stream_id and stream_id in existing:
+                stream = existing[stream_id]
+                previous_teacher = stream.class_teacher
+                stream.name = item["name"]
+                stream.capacity = item["capacity"]
+                stream.class_teacher = item["class_teacher"]
+                stream.updated_by = actor
+                stream.save(update_fields=["name", "capacity", "class_teacher", "updated_by", "updated_at"])
+                if previous_teacher != stream.class_teacher:
+                    _after_assignment_change(
+                        tenant=instance.tenant,
+                        teacher=stream.class_teacher,
+                        previous=previous_teacher,
+                        actor=actor,
+                    )
+            else:
+                stream = Stream.objects.create(
+                    tenant=instance.tenant,
+                    school_class=instance,
+                    name=item["name"],
+                    capacity=item["capacity"],
+                    class_teacher=item["class_teacher"],
+                    created_by=actor,
+                    updated_by=actor,
+                )
+                if stream.class_teacher:
+                    _after_assignment_change(
+                        tenant=instance.tenant,
+                        teacher=stream.class_teacher,
+                        previous=None,
+                        actor=actor,
+                    )
+
     def validate(self, attrs: dict) -> dict:
         if attrs.get("class_teacher") == "":
             attrs["class_teacher"] = None
@@ -128,35 +290,56 @@ class ClassSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"code": "Class code is required."})
         if academic_year is None and self.instance is None:
             raise serializers.ValidationError({"academic_year": "Academic year is required."})
+        if "streams" in attrs:
+            request = self.context.get("request")
+            tenant = (
+                getattr(self.instance, "tenant", None)
+                or (getattr(request.user, "tenant", None) if request and getattr(request.user, "is_authenticated", False) else None)
+            )
+            attrs["streams"] = self._validate_streams_payload(attrs["streams"], tenant=tenant)
         return attrs
 
     def create(self, validated_data):
-        instance = super().create(validated_data)
-        if instance.class_teacher_id:
-            from apps.academics.services.class_teachers import apply_class_teacher_from_class_update
+        from django.db import transaction
 
-            request = self.context.get("request")
-            apply_class_teacher_from_class_update(
-                tenant=instance.tenant,
-                school_class=instance,
-                previous_teacher_id=None,
-                actor=getattr(request, "user", None) if request else None,
-            )
+        streams_data = validated_data.pop("streams", None)
+        request = self.context.get("request")
+        actor = getattr(request, "user", None) if request else None
+        with transaction.atomic():
+            instance = super().create(validated_data)
+            if instance.class_teacher_id:
+                from apps.academics.services.class_teachers import apply_class_teacher_from_class_update
+
+                apply_class_teacher_from_class_update(
+                    tenant=instance.tenant,
+                    school_class=instance,
+                    previous_teacher_id=None,
+                    actor=actor,
+                )
+            if streams_data:
+                self._sync_streams(instance, streams_data, actor=actor)
         return instance
 
     def update(self, instance, validated_data):
-        previous_teacher_id = instance.class_teacher_id
-        instance = super().update(instance, validated_data)
-        if "class_teacher" in validated_data or previous_teacher_id != instance.class_teacher_id:
-            from apps.academics.services.class_teachers import apply_class_teacher_from_class_update
+        from django.db import transaction
 
-            request = self.context.get("request")
-            apply_class_teacher_from_class_update(
-                tenant=instance.tenant,
-                school_class=instance,
-                previous_teacher_id=previous_teacher_id,
-                actor=getattr(request, "user", None) if request else None,
-            )
+        streams_data = validated_data.pop("streams", None)
+        previous_teacher_id = instance.class_teacher_id
+        request = self.context.get("request")
+        actor = getattr(request, "user", None) if request else None
+        with transaction.atomic():
+            instance = super().update(instance, validated_data)
+            if "class_teacher" in validated_data or previous_teacher_id != instance.class_teacher_id:
+                from apps.academics.services.class_teachers import apply_class_teacher_from_class_update
+
+                apply_class_teacher_from_class_update(
+                    tenant=instance.tenant,
+                    school_class=instance,
+                    previous_teacher_id=previous_teacher_id,
+                    actor=actor,
+                )
+            if streams_data is not None:
+                self._sync_streams(instance, streams_data, actor=actor)
         return instance
 
 

@@ -101,19 +101,28 @@ export const buildSchoolAdminNav = (
 
     if (visibleModules.length > 0) {
       items.push({ divider: true, label: 'Modules' });
+      // A destination may appear in several catalogs. Show it once in the
+      // sidebar, under the first module in the configured display order.
+      const seenChildPaths = new Set();
       visibleModules.forEach((module) => {
         const Icon = resolveFeatureIcon(module.icon);
+        const children = (module.children || []).filter((child) => {
+          if (!child.path) return true;
+          if (seenChildPaths.has(child.path)) return false;
+          seenChildPaths.add(child.path);
+          return true;
+        });
         items.push({
           key: module.key,
           path: module.path,
           label: module.label,
           icon: <Icon />,
           featureKey: module.children?.[0]?.feature_key || module.feature_key,
-          children: (module.children || []).map((child) => ({
+          children: children.map((child) => ({
             ...child,
             icon: resolveFeatureIcon(child.icon),
           })),
-          badge: module.enabled_count ?? module.children?.length ?? 0,
+          badge: children.length,
         });
       });
     }

@@ -452,7 +452,9 @@ class HealthCheckView(APIView):
     def get(self, request: Request) -> Response:
         start = time.monotonic()
         db_ok = True
-        redis_ok = True
+        cache_ok = True
+        redis_configured = "redis" in settings.CACHES["default"]["BACKEND"].lower()
+        redis_ok = False
 
         try:
             connection.ensure_connection()
@@ -461,20 +463,27 @@ class HealthCheckView(APIView):
 
         try:
             cache.set("health_check", "ok", 10)
-            redis_ok = cache.get("health_check") == "ok"
+            cache_ok = cache.get("health_check") == "ok"
+            redis_ok = cache_ok if redis_configured else False
         except Exception:
-            redis_ok = False
+            cache_ok = False
 
         elapsed_ms = int((time.monotonic() - start) * 1000)
-        overall = "healthy" if db_ok and redis_ok else "degraded" if db_ok or redis_ok else "down"
+        overall = "healthy" if db_ok and cache_ok else "degraded" if db_ok or cache_ok else "down"
 
         log = SystemHealthLog.objects.create(
             status=overall,
             database_ok=db_ok,
-            redis_ok=redis_ok,
+            # Redis is optional in local-memory mode; record it as healthy for
+            # the platform rollup while exposing its configuration separately.
+            redis_ok=redis_ok or not redis_configured,
             celery_ok=True,
             response_time_ms=elapsed_ms,
-            details={"maintenance_mode": settings.MAINTENANCE_MODE},
+            details={
+                "maintenance_mode": settings.MAINTENANCE_MODE,
+                "redis_configured": redis_configured,
+                "cache_backend": settings.CACHES["default"]["BACKEND"].rsplit(".", 1)[-1],
+            },
         )
 
         return Response({
@@ -482,6 +491,11 @@ class HealthCheckView(APIView):
             "status": overall,
             "database": db_ok,
             "redis": redis_ok,
+            "redis_configured": redis_configured,
+            "cache": {
+                "available": cache_ok,
+                "backend": settings.CACHES["default"]["BACKEND"].rsplit(".", 1)[-1],
+            },
             "maintenance_mode": settings.MAINTENANCE_MODE,
             "response_time_ms": elapsed_ms,
             "checked_at": timezone.now().isoformat(),

@@ -18,6 +18,7 @@ import { PageSkeleton } from '../../components/LoadingSkeleton';
 import { dashboardService } from '../../services/dashboardService';
 import { admissionPortalService } from '../../services/landingService';
 import { useTenant } from '../../hooks/useTenant';
+import { usePermissions } from '../../hooks/usePermissions';
 import { resolveFeatureIcon } from '../../utils/featureIcons';
 import {
   WIDGET_STAT_MAP,
@@ -117,7 +118,11 @@ export function SchoolAdminDashboard() {
   const {
     tenant, dashboardWidgets, moduleMenu, enabledFeatureKeys, roleProfile, isSchoolAdmin,
   } = useTenant();
+  const { canWriteFeature } = usePermissions();
   const schoolCurrency = tenant?.currency || 'UGX';
+  const canWriteStudents = canWriteFeature('student_management');
+  const canWriteAttendance = canWriteFeature('student_attendance');
+  const canWriteClasses = canWriteFeature('classes');
 
   const { data, isLoading } = useQuery({
     queryKey: ['school-admin-dashboard', tenant?.id],
@@ -319,8 +324,8 @@ export function SchoolAdminDashboard() {
           <ModuleEmptyState
             title="Your school dashboard is ready"
             message="Statistics will appear once you add students, staff, and start recording attendance and fees. Use the quick links below or the sidebar to create your first records."
-            actionLabel="Add students"
-            actionHref="/school-admin/students"
+            actionLabel={canWriteStudents ? 'Add students' : undefined}
+            actionHref={canWriteStudents ? '/school-admin/students' : undefined}
           />
         </div>
       )}
@@ -338,8 +343,8 @@ export function SchoolAdminDashboard() {
                   <ModuleEmptyState
                     title="No attendance recorded yet"
                     message="Mark student attendance to see weekly trends here."
-                    actionLabel="Record attendance"
-                    actionHref="/school-admin/attendance"
+                    actionLabel={canWriteAttendance ? 'Record attendance' : undefined}
+                    actionHref={canWriteAttendance ? '/school-admin/attendance' : undefined}
                   />
                 )}
               </div>
@@ -403,8 +408,8 @@ export function SchoolAdminDashboard() {
                     <ModuleEmptyState
                       title="No enrollments yet"
                       message="Admit students to see enrollment growth over time."
-                      actionLabel="Add students"
-                      actionHref="/school-admin/students"
+                      actionLabel={canWriteStudents ? 'Add students' : undefined}
+                      actionHref={canWriteStudents ? '/school-admin/students' : undefined}
                     />
                   )}
                 </div>
@@ -421,8 +426,8 @@ export function SchoolAdminDashboard() {
                     <ModuleEmptyState
                       title="No class assignments yet"
                       message="Create classes and assign students to see distribution."
-                      actionLabel="Manage classes"
-                      actionHref="/school-admin/classes"
+                      actionLabel={canWriteClasses ? 'Manage classes' : undefined}
+                      actionHref={canWriteClasses ? '/school-admin/classes' : undefined}
                     />
                   )}
                 </div>
@@ -478,7 +483,7 @@ export function SchoolAdminDashboard() {
 
       <AnimatePresence mode="popLayout">
         <motion.div className="row g-3" key="activity-row" {...sectionMotion}>
-          <div className={data?.upgrade_suggestions?.length ? 'col-lg-8' : 'col-12'}>
+          <div className={isSchoolAdmin && data?.upgrade_suggestions?.length ? 'col-lg-8' : 'col-12'}>
             <div className="apex-card p-4 h-100">
               <h5 className="fw-bold mb-3">Recent Activity</h5>
               <div className="d-flex flex-column gap-3">
@@ -499,7 +504,7 @@ export function SchoolAdminDashboard() {
               </div>
             </div>
           </div>
-          {data?.upgrade_suggestions?.length > 0 && (
+          {isSchoolAdmin && data?.upgrade_suggestions?.length > 0 && (
             <div className="col-lg-4">
               <UpgradePanel suggestions={data.upgrade_suggestions} planSlug={planSlug} />
             </div>

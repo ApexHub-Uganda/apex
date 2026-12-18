@@ -26,8 +26,8 @@ export function Hostel() {
   const queryClient = useQueryClient();
   const currency = useSchoolCurrency();
   const formatMoney = (amount) => formatCurrency(amount, currency);
-  const { canWriteModule } = usePermissions();
-  const canManage = canWriteModule('hostel_management');
+  const { canWriteFeature } = usePermissions();
+  const canManage = canWriteFeature('hostel_management');
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);

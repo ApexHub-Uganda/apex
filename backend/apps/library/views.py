@@ -7,7 +7,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.permissions import IsStaffMember, RequiresFeature, TenantActivePermission
+from apps.core.permissions import IsStaffMember, RequiresAnyFeature, RequiresFeature, TenantActivePermission
 from apps.core.views import BaseModelViewSet
 from apps.library.models import (
     Book, BookCategory, BookCopy, BookCopyEvent, BookLocation, BookReservation, BookSupplier,
@@ -381,20 +381,30 @@ class BookLocationViewSet(BaseModelViewSet):
 
 
 class LibraryAcquisitionViewSet(BaseModelViewSet):
-    required_feature_key = "book_suppliers"
+    required_feature_key = None
     queryset = LibraryAcquisition.objects.select_related("supplier")
     serializer_class = LibraryAcquisitionSerializer
     permission_classes = [IsStaffMember, TenantActivePermission]
     filterset_fields = ["source", "received_date", "supplier"]
 
+    def get_permissions(self):
+        perms = [permission() for permission in self.permission_classes]
+        perms.append(RequiresAnyFeature("library_management", "book_suppliers")())
+        return perms
+
 
 class LibraryAcquisitionLineViewSet(BaseModelViewSet):
-    required_feature_key = "book_suppliers"
+    required_feature_key = None
     queryset = LibraryAcquisitionLine.objects.select_related("acquisition", "book", "location")
     serializer_class = LibraryAcquisitionLineSerializer
     permission_classes = [IsStaffMember, TenantActivePermission]
     http_method_names = ["get", "post", "head", "options"]
     filterset_fields = ["acquisition", "book", "condition", "location"]
+
+    def get_permissions(self):
+        perms = [permission() for permission in self.permission_classes]
+        perms.append(RequiresAnyFeature("library_management", "book_suppliers")())
+        return perms
 
     @transaction.atomic
     def perform_create(self, serializer):

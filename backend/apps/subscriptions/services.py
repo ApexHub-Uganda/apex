@@ -37,7 +37,26 @@ def invalidate_catalog_cache() -> None:
 
 
 def invalidate_all_subscription_caches() -> None:
-    cache.delete_pattern("sub:*") if hasattr(cache, "delete_pattern") else None
+    """Invalidate known subscription keys without clearing unrelated cache data.
+
+    Django's built-in RedisCache does not provide django-redis' delete_pattern;
+    explicitly enumerate the known owners instead of relying on a backend-only
+    method or clearing authentication throttle/session keys.
+    """
+    for plan_id in Plan.objects.values_list("id", flat=True).iterator():
+        invalidate_plan_cache(str(plan_id))
+
+    from apps.tenants.models import Tenant
+
+    from apps.tenants.role_permissions import invalidate_role_permissions_cache
+
+    for tenant_id in Tenant.objects.values_list("id", flat=True).iterator():
+        tenant_id = str(tenant_id)
+        cache.delete(TENANT_FLAGS_CACHE.format(tenant_id=tenant_id))
+        cache.delete(TENANT_NAV_CACHE.format(tenant_id=tenant_id))
+        cache.delete(TENANT_MODULES_CACHE.format(tenant_id=tenant_id))
+        cache.delete(TENANT_WIDGETS_CACHE.format(tenant_id=tenant_id))
+        invalidate_role_permissions_cache(tenant_id)
     invalidate_catalog_cache()
 
 

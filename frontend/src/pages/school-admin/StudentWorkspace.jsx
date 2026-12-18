@@ -143,9 +143,11 @@ export function StudentWorkspace() {
     <WorkspaceShell
       backTo={backTo}
       backLabel={backLabel}
-      title={isEdit ? `Edit ${student?.full_name || 'Student'}` : 'Add Student'}
+      title={isEdit ? (canWriteEnrollment || isSchoolAdmin ? `Edit ${student?.full_name || 'Student'}` : (student?.full_name || 'Student Profile')) : 'Add Student'}
       subtitle={isEdit
-        ? 'Complete learner profile — registration number, parents, boarding, and other details.'
+        ? (canWriteEnrollment || isSchoolAdmin
+          ? 'Complete learner profile — registration number, parents, boarding, and other details.'
+          : 'View learner profile details.')
         : enrollmentTarget
           ? `Enroll a student into ${enrollmentTarget}. Other profile details can be completed later.`
           : 'Enter essentials now. Class teachers can complete the full profile after enrollment.'}
@@ -156,6 +158,7 @@ export function StudentWorkspace() {
         initialValues={initialValues}
         onSubmit={handleSubmit}
         submitLabel={isEdit ? 'Save student profile' : 'Add student'}
+        readOnly={isEdit && !(isSchoolAdmin || canWriteEnrollment)}
         lockClassFields={!isEdit && Boolean(presetClassId)}
         lockedClassLabel={presetClassName}
         lockedStreamLabel={presetStreamName || (presetClassId ? 'Whole class' : '')}

@@ -18,7 +18,7 @@ export function UserDeleteDangerZone({
 }) {
   const [busy, setBusy] = useState(false);
 
-  if (!canRead) return null;
+  if (!canRead || !canWrite) return null;
 
   const handleDeleteClick = async () => {
     if (!canWrite) {

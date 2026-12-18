@@ -27,7 +27,7 @@ const createCrudService = (basePath) => ({
   listWithMeta: (params = {}, options = {}) => api.get(basePath, { params: { page_size: 100, ...params }, ...options }).then((r) => unwrapListWithMeta(r)),
   get: (id) => api.get(`${basePath}${id}/`).then((r) => unwrapData(r)),
   create: (payload) => api.post(basePath, payload).then((r) => unwrapData(r)),
-  update: (id, payload) => api.patch(`${basePath}${id}/`, payload).then((r) => unwrapData(r)),
+  update: (id, payload, options = {}) => api.patch(`${basePath}${id}/`, payload, options).then((r) => unwrapData(r)),
   delete: (id) => api.delete(`${basePath}${id}/`).then((r) => unwrapData(r)),
   deleteAll: () => api.post(`${basePath}delete_all/`).then((r) => {
     const body = r?.data ?? r;
@@ -297,10 +297,32 @@ export const usersService = createCrudService('/auth/users/');
 export const campusesService = createCrudService('/tenants/campuses/');
 export const academicYearsService = createCrudService('/academics/years/');
 export const termsService = createCrudService('/academics/terms/');
+export const periodUnlockRequestsService = {
+  list: (params = {}) => api.get('/academics/period-unlock-requests/', { params }).then((r) => unwrapData(r)),
+  create: (payload) => api.post('/academics/period-unlock-requests/', payload).then((r) => {
+    const body = r?.data ?? r;
+    return { ...(body?.data ?? body), message: body?.message };
+  }),
+  approve: (id, reviewNote = '') =>
+    api.post(`/academics/period-unlock-requests/${id}/approve/`, { review_note: reviewNote }).then((r) => {
+      const body = r?.data ?? r;
+      return { ...(body?.data ?? body), message: body?.message };
+    }),
+  reject: (id, reviewNote = '') =>
+    api.post(`/academics/period-unlock-requests/${id}/reject/`, { review_note: reviewNote }).then((r) => {
+      const body = r?.data ?? r;
+      return { ...(body?.data ?? body), message: body?.message };
+    }),
+};
 export const streamsService = {
   ...createCrudService('/academics/streams/'),
   formOptions: () =>
     api.get('/academics/streams/form-options/').then((r) => unwrapData(r)),
+  moveStudents: (streamId, payload) =>
+    api.post(`/academics/streams/${streamId}/move-students/`, payload).then((r) => {
+      const body = r?.data ?? r;
+      return { ...(body?.data ?? body), message: body?.message };
+    }),
 };
 export const subjectsService = createCrudService('/academics/subjects/');
 export const homeworkService = createCrudService('/academics/homework/');
@@ -688,7 +710,7 @@ export const examsService = {
 export const examinationSessionsService = {
   ...createCrudService('/examinations/sessions/'),
   // Used by EntityListPage rowActions (activate / close)
-  update: (id, payload) => api.patch(`/examinations/sessions/${id}/`, payload).then((r) => {
+  update: (id, payload, options = {}) => api.patch(`/examinations/sessions/${id}/`, payload, options).then((r) => {
     const body = r?.data ?? r;
     return { ...(body?.data ?? body), message: body?.message || 'Exam session updated.' };
   }),

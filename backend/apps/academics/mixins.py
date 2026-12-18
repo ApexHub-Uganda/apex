@@ -10,6 +10,11 @@ from apps.academics.singleton import (
     assert_can_create_examination_session,
     assert_can_create_term,
     build_singleton_list_meta,
+    period_is_previous,
+)
+from apps.academics.unlock_service import (
+    extract_unlock_token,
+    verify_and_consume_unlock_token,
 )
 from apps.tenants.role_permissions import user_is_school_admin
 
@@ -105,11 +110,29 @@ class SchoolAdminManageSingletonMixin:
         )
 
     def perform_update(self, serializer):
-        self._assert_school_admin_mutate(action="edit or change the status of")
+        instance = serializer.instance
+        kind = getattr(self, "singleton_kind", "")
+        if kind and period_is_previous(kind, instance):
+            token = extract_unlock_token(self.request)
+            verify_and_consume_unlock_token(
+                tenant=self.request.user.tenant,
+                user=self.request.user,
+                period_type=kind,
+                period_id=instance.id,
+                token=token,
+                consume=True,
+            )
+        else:
+            self._assert_school_admin_mutate(action="edit or change the status of")
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
         self._assert_school_admin_mutate(action="delete")
+        kind = getattr(self, "singleton_kind", "")
+        if kind and period_is_previous(kind, instance):
+            raise PermissionDenied(
+                "Previous academic years, terms, and closed exam periods cannot be deleted."
+            )
         super().perform_destroy(instance)
 
 
@@ -145,6 +168,21 @@ class ExaminationSessionSingletonMixin(SchoolAdminManageSingletonMixin, Academic
     def perform_update(self, serializer):
         super().perform_update(serializer)
         self._after_exam_period_saved(serializer.instance, created=False)
+
+    def perform_destroy(self, instance):
+        self._assert_school_admin_mutate(action="delete")
+        if period_is_previous("examination_session", instance):
+            raise PermissionDenied(
+                "Closed exam periods whose term or academic year has ended cannot be deleted."
+            )
+        from rest_framework.exceptions import ValidationError
+        from apps.examinations.models import Grade
+
+        if Grade.objects.filter(exam__examination_session=instance, is_deleted=False).exists():
+            raise ValidationError(
+                {"non_field_errors": ["This exam period has recorded marks and cannot be deleted. Close it instead."]}
+            )
+        instance.soft_delete(user=self.request.user)
 
     def _after_exam_period_saved(self, instance, *, created: bool) -> None:
         """Auto-open planned periods in window and provision mark sheets for teachers."""

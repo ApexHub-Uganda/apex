@@ -29,7 +29,7 @@ from apps.admissions.serializers import (
 )
 from apps.admissions.services import validate_application_payload
 from apps.core.constants import TenantStatus
-from apps.core.permissions import IsSchoolAdmin, IsStaffMember, TenantActivePermission
+from apps.core.permissions import IsStaffMember, RequiresFeature, TenantActivePermission
 from apps.core.views import BaseModelViewSet
 from apps.tenants.models import Campus, Tenant
 
@@ -471,7 +471,7 @@ class AdmissionIntakeViewSet(BaseModelViewSet):
     queryset = AdmissionIntake.objects.select_related("academic_year").prefetch_related("campuses")
     serializer_class = AdmissionIntakeSerializer
     permission_classes = [IsStaffMember, TenantActivePermission]
-    required_feature_key = "admissions"
+    required_feature_key = "admission_setup"
     search_fields = ["name", "academic_year__name"]
     filterset_fields = ["status", "academic_year"]
 
@@ -485,7 +485,7 @@ class AdmissionFormVersionViewSet(BaseModelViewSet):
     queryset = AdmissionFormVersion.objects.select_related("vacancy")
     serializer_class = AdmissionFormVersionSerializer
     permission_classes = [IsStaffMember, TenantActivePermission]
-    required_feature_key = "admissions"
+    required_feature_key = "admission_setup"
     filterset_fields = ["vacancy"]
 
     @transaction.atomic
@@ -525,14 +525,14 @@ class AdmissionFormVersionViewSet(BaseModelViewSet):
 
 
 class AdmissionConfigurationView(APIView):
-    permission_classes = [IsAuthenticated, IsSchoolAdmin, TenantActivePermission]
+    permission_classes = [IsAuthenticated, IsStaffMember, TenantActivePermission, RequiresFeature("admission_setup")]
 
     def get(self, request):
         tenant = request.user.tenant
         if tenant is None:
             return Response({"success": False, "message": "School context is required."}, status=403)
-        if not tenant.has_feature("admissions"):
-            return Response({"success": False, "message": "Admissions access is not available."}, status=403)
+        if not tenant.has_feature("admission_setup"):
+            return Response({"success": False, "message": "Admission setup access is not available."}, status=403)
         return Response({"success": True, "data": {
             "admissions_directory_enabled": tenant.admissions_directory_enabled,
             "campuses": list(Campus.objects.filter(tenant=tenant, is_active=True).values("id", "name", "city", "is_main")),
@@ -543,8 +543,8 @@ class AdmissionConfigurationView(APIView):
         value = request.data.get("admissions_directory_enabled")
         if tenant is None or not isinstance(value, bool):
             return Response({"success": False, "message": "Set admissions_directory_enabled to true or false."}, status=400)
-        if not tenant.has_feature("admissions"):
-            return Response({"success": False, "message": "Admissions access is not available."}, status=403)
+        if not tenant.has_feature("admission_setup"):
+            return Response({"success": False, "message": "Admission setup access is not available."}, status=403)
         tenant.admissions_directory_enabled = value
         tenant.save(update_fields=["admissions_directory_enabled", "updated_at"])
         return Response({"success": True, "data": {"admissions_directory_enabled": value}})

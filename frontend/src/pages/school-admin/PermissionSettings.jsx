@@ -2,11 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  FiChevronDown, FiChevronRight, FiLayers, FiRefreshCw, FiSave, FiShield, FiSliders,
+  FiCheck, FiChevronDown, FiChevronRight, FiLayers, FiLock, FiRefreshCw, FiSave, FiShield, FiSliders, FiX,
 } from 'react-icons/fi';
 import PageHeader from '../../components/PageHeader';
 import ResetPermissionsModal from '../../components/ResetPermissionsModal';
 import { tenantService } from '../../services/tenantService';
+import { periodUnlockRequestsService } from '../../services/moduleService';
 import { extractApiError, notify } from '../../utils/notify';
 import { resolveFeatureIcon } from '../../utils/featureIcons';
 import { ApexLoader } from '../../components/ApexLoader';
@@ -44,6 +45,30 @@ export function PermissionSettings() {
     queryKey: ['tenant', 'role-permissions'],
     queryFn: () => tenantService.getRolePermissionMatrix(),
   });
+
+  const { data: unlockData, refetch: refetchUnlockRequests } = useQuery({
+    queryKey: ['period-unlock-requests'],
+    queryFn: () => periodUnlockRequestsService.list(),
+  });
+
+  const pendingUnlockRequests = (unlockData?.requests || []).filter((r) => r.status === 'pending');
+  const pendingUnlockCount = unlockData?.pending_count ?? pendingUnlockRequests.length;
+  const [reviewingUnlockId, setReviewingUnlockId] = useState(null);
+
+  const handleUnlockDecision = async (reqId, action) => {
+    setReviewingUnlockId(reqId);
+    try {
+      const res = action === 'approve'
+        ? await periodUnlockRequestsService.approve(reqId)
+        : await periodUnlockRequestsService.reject(reqId);
+      notify.success(res?.message || (action === 'approve' ? 'Unlock approved.' : 'Unlock declined.'));
+      await refetchUnlockRequests();
+    } catch (err) {
+      notify.error(extractApiError(err, 'Unable to update unlock request.'));
+    } finally {
+      setReviewingUnlockId(null);
+    }
+  };
 
   const matrix = draft || data?.matrix || {};
   const roles = data?.roles || [];
@@ -311,6 +336,66 @@ export function PermissionSettings() {
           </div>
         )}
       />
+
+      <motion.div
+        className="apex-card p-3 p-md-4 mb-4"
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <div className="d-flex align-items-center gap-2">
+            <FiLock className="text-warning" />
+            <h5 className="fw-bold mb-0">Previous-Period Unlock Requests</h5>
+          </div>
+          <span className={`badge ${pendingUnlockCount > 0 ? 'text-bg-warning' : 'text-bg-light border text-muted'}`}>
+            {pendingUnlockCount} pending
+          </span>
+        </div>
+        <p className="small text-muted mb-3">
+          Requests from staff to alter ended academic years, terms, or closed exam periods. Approving generates a one-time unlock token for the requester.
+        </p>
+        {pendingUnlockRequests.length === 0 ? (
+          <div className="small text-muted">No pending period unlock requests.</div>
+        ) : (
+          <div className="d-flex flex-column gap-2">
+            {pendingUnlockRequests.map((req) => (
+              <div
+                key={req.id}
+                className="border rounded-3 p-3 d-flex flex-wrap align-items-start justify-content-between gap-3"
+              >
+                <div className="flex-grow-1 min-w-0">
+                  <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span className="fw-semibold">{req.period_label}</span>
+                    <span className="badge text-bg-light border">{req.period_type_label}</span>
+                  </div>
+                  <div className="small text-muted mb-1">
+                    Requested by <strong>{req.requester_name}</strong> ({String(req.requester_role || '').replace(/_/g, ' ')}) · {new Date(req.created_at).toLocaleString()}
+                  </div>
+                  <div className="small">{req.reason}</div>
+                </div>
+                <div className="d-flex gap-2 flex-shrink-0">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-success d-inline-flex align-items-center gap-1"
+                    disabled={reviewingUnlockId === req.id}
+                    onClick={() => handleUnlockDecision(req.id, 'approve')}
+                  >
+                    <FiCheck size={14} /> Approve
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
+                    disabled={reviewingUnlockId === req.id}
+                    onClick={() => handleUnlockDecision(req.id, 'reject')}
+                  >
+                    <FiX size={14} /> Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </motion.div>
 
       <motion.div
         className="apex-card p-3 p-md-4 mb-4"

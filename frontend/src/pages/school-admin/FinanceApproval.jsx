@@ -84,10 +84,10 @@ export function FinanceApproval() {
     { key: 'fee_name', label: 'Fee', accessor: 'fee_name' },
     { key: 'amount_paid', label: 'Amount', render: (row) => formatCurrency(row.amount_paid, currency), sortable: true },
     { key: 'payment_date', label: 'Date', accessor: 'payment_date' },
-    {
+    ...(canApprove ? [{
       key: 'actions',
       label: '',
-      render: (row) => canApprove && (
+      render: (row) => (
         <div className="d-flex gap-1">
           <button
             type="button"
@@ -105,17 +105,17 @@ export function FinanceApproval() {
           </button>
         </div>
       ),
-    },
+    }] : []),
   ], [canApprove, currency]);
 
   const discountColumns = useMemo(() => [
     { key: 'student_name', label: 'Student', accessor: 'student_name', sortable: true },
     { key: 'discount_type', label: 'Type', accessor: 'discount_type' },
     { key: 'amount', label: 'Amount', render: (row) => formatCurrency(row.amount, currency) },
-    {
+    ...(canApprove ? [{
       key: 'actions',
       label: '',
-      render: (row) => canApprove && (
+      render: (row) => (
         <button
           type="button"
           className="btn btn-sm btn-success d-inline-flex align-items-center gap-1"
@@ -124,16 +124,16 @@ export function FinanceApproval() {
           <FiCheck size={14} /> Approve
         </button>
       ),
-    },
+    }] : []),
   ], [canApprove, currency]);
 
   const refundColumns = useMemo(() => [
     { key: 'student_name', label: 'Student', accessor: 'student_name', sortable: true },
     { key: 'amount', label: 'Amount', render: (row) => formatCurrency(row.amount, currency) },
-    {
+    ...(canApprove ? [{
       key: 'actions',
       label: '',
-      render: (row) => canApprove && (
+      render: (row) => (
         <button
           type="button"
           className="btn btn-sm btn-success d-inline-flex align-items-center gap-1"
@@ -142,7 +142,7 @@ export function FinanceApproval() {
           <FiCheck size={14} /> Approve
         </button>
       ),
-    },
+    }] : []),
   ], [canApprove, currency]);
 
   return (

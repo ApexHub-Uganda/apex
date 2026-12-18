@@ -39,7 +39,7 @@ const Field = ({ label, required, error, children, hint, className = 'col-md-6' 
   </div>
 );
 
-export function ParentForm({ onSubmit, initialValues, submitLabel = 'Save parent', mode = 'create' }) {
+export function ParentForm({ onSubmit, initialValues, submitLabel = 'Save parent', mode = 'create', readOnly = false }) {
   const [saving, setSaving] = useState(false);
   const [activeSection, setActiveSection] = useState('personal');
 
@@ -91,6 +91,7 @@ export function ParentForm({ onSubmit, initialValues, submitLabel = 'Save parent
         ))}
       </div>
 
+      <fieldset disabled={readOnly} className="border-0 p-0 m-0">
       {activeSection === 'personal' && (
         <WorkspaceSection title="Personal details">
           <WorkspaceFieldGrid>
@@ -194,11 +195,14 @@ export function ParentForm({ onSubmit, initialValues, submitLabel = 'Save parent
       )}
 
       <PrivacyNotice className="mt-3 mb-0" />
-      <div className="d-flex justify-content-end mt-3 pt-3 border-top">
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Saving…' : submitLabel}
-        </button>
-      </div>
+      </fieldset>
+      {!readOnly && (
+        <div className="d-flex justify-content-end mt-3 pt-3 border-top">
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {saving ? 'Saving…' : submitLabel}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

@@ -2839,10 +2839,26 @@ h6 .verified-name-inline {
   margin-left: var(--apex-sidebar-current-width, var(--apex-sidebar-width));
   padding-top: var(--apex-navbar-height);
   min-height: 100vh;
+  padding-bottom: 2.25rem;
   min-width: 0;
   max-width: 100%;
   overflow-x: hidden;
   transition: margin-left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.apex-dashboard-privacy-footer {
+  position: fixed;
+  right: 1rem;
+  bottom: max(0.4rem, env(safe-area-inset-bottom));
+  z-index: 30;
+  text-align: right;
+  opacity: 0.3;
+  transition: opacity 0.2s ease;
+}
+
+.apex-dashboard-privacy-footer:hover,
+.apex-dashboard-privacy-footer:focus-within {
+  opacity: 1;
 }
 
 .apex-content {
@@ -5536,7 +5552,7 @@ h6 .verified-name-inline {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 160px;
+  min-height: 50vh;
   padding: 2.5rem 1rem;
   width: 100%;
 }
@@ -5544,6 +5560,15 @@ h6 .verified-name-inline {
 .apex-page-loader--compact {
   min-height: 96px;
   padding: 1.25rem 0.75rem;
+}
+
+.apex-page-loader--fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  min-height: 100vh;
+  padding: 1.5rem;
+  background: var(--apex-bg, #f8fafc);
 }
 
 .apex-loader {

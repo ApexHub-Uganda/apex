@@ -21,8 +21,8 @@ export function Students() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { isSchoolAdmin } = useAuth();
-  const { canWriteModule, canWriteFeature } = usePermissions();
-  const canManage = canWriteModule('student_management') || canWriteModule('core_management');
+  const { canWriteFeature } = usePermissions();
+  const canManage = isSchoolAdmin || canWriteFeature('student_management');
   const { data: importContext } = useQuery({
     queryKey: ['student-import-context'],
     queryFn: () => studentsService.getImportContext(),

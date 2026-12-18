@@ -64,16 +64,6 @@ export default function CookieConsent() {
 
   return (
     <>
-      {choice && !open && (
-        <button
-          type="button"
-          className="apex-cookie-settings-trigger"
-          onClick={() => setOpen(true)}
-          aria-label="Open cookie and browser storage settings"
-        >
-          Cookie settings
-        </button>
-      )}
       {open && (
         <div className="apex-cookie-backdrop" role="presentation">
           <section className="apex-cookie-panel" role="dialog" aria-modal="true" aria-labelledby="apex-cookie-title">

@@ -5,11 +5,14 @@ import PageHeader from '../../components/PageHeader';
 import DataTable from '../../components/DataTable';
 import StatusBadge from '../../components/StatusBadge';
 import { reportsService } from '../../services/moduleService';
+import { usePermissions } from '../../hooks/usePermissions';
 
 const REPORT_TYPES = ['Academic', 'Finance', 'HR', 'Attendance', 'Inventory'];
 
 export function Reports() {
   const [typeFilter, setTypeFilter] = useState('');
+  const { isSchoolAdmin, canWriteFeature } = usePermissions();
+  const canGenerate = isSchoolAdmin || canWriteFeature('reports');
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['reports', typeFilter],
@@ -24,11 +27,11 @@ export function Reports() {
       <PageHeader
         title="Reports"
         subtitle="Generate and download school reports"
-        actions={
+        actions={canGenerate && (
           <button className="btn btn-primary d-flex align-items-center gap-2">
             <FiFileText /> Generate Report
           </button>
-        }
+        )}
       />
       {isError && (
         <div className="alert alert-danger">Unable to load reports from the server.</div>

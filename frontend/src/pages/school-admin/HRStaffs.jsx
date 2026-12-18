@@ -21,8 +21,8 @@ export function HRStaffs() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { isSchoolAdmin } = useAuth();
-  const { canWriteModule } = usePermissions();
-  const canManage = isSchoolAdmin || canWriteModule('human_resource') || canWriteModule('core_management');
+  const { canWriteFeature } = usePermissions();
+  const canManage = isSchoolAdmin || canWriteFeature('staff_management');
   const [showImport, setShowImport] = useState(false);
 
   const { data: staffList = [], isLoading, isError } = useQuery({

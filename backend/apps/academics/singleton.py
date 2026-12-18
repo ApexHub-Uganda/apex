@@ -1,12 +1,16 @@
-"""Single active academic year / term / exam session enforcement per school."""
+"""Academic year / term / exam session constraints, current-period uniqueness, and previous-period guards."""
 from __future__ import annotations
 
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, Value, When
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.academics.models import AcademicYear, Term
-from apps.examinations.constants import EXAMINATION_SESSION_ACTIVE, EXAMINATION_SESSION_CLOSED
+from apps.examinations.constants import (
+    EXAMINATION_SESSION_ACTIVE,
+    EXAMINATION_SESSION_CLOSED,
+    EXAMINATION_SESSION_PLANNED,
+)
 
 
 def _today():
@@ -26,7 +30,7 @@ def get_active_academic_year(tenant):
     today = _today()
     return (
         AcademicYear.objects.filter(tenant=tenant, is_deleted=False)
-        .filter(Q(is_current=True) | Q(end_date__gte=today))
+        .filter(Q(is_current=True) | Q(start_date__lte=today, end_date__gte=today))
         .order_by("-is_current", "-start_date")
         .first()
     )
@@ -40,26 +44,26 @@ def get_active_term(tenant, *, academic_year=None):
     if academic_year is not None:
         qs = qs.filter(academic_year=academic_year)
     return (
-        qs.filter(Q(is_current=True) | Q(end_date__gte=today))
+        qs.filter(Q(is_current=True) | Q(start_date__lte=today, end_date__gte=today))
         .order_by("-is_current", "-start_date")
         .first()
     )
 
 
+def exam_session_is_open(session) -> bool:
+    """True when an exam session is still open for marks entry."""
+    if session is None or session.status == EXAMINATION_SESSION_CLOSED:
+        return False
+    if session.status == EXAMINATION_SESSION_ACTIVE:
+        return True
+    today = _today()
+    return bool(session.end_date and session.end_date >= today)
+
+
 def get_active_examination_session(tenant):
-    """Return the school's open exam period.
-
-    Open means:
-    - status is *active*, or
-    - status is *planned* and the calendar window has not ended (end_date >= today), or
-    - any non-closed session whose end_date is still in the future.
-
-    Planned sessions that have already started (start_date <= today) are treated as
-    open so teachers can enter marks without a separate “activate” click.
-    """
+    """Return the school's open exam period."""
     if tenant is None:
         return None
-    from apps.examinations.constants import EXAMINATION_SESSION_PLANNED
     from apps.examinations.models import ExaminationSession
 
     today = _today()
@@ -73,7 +77,6 @@ def get_active_examination_session(tenant):
         )
         .select_related("academic_year", "term")
         .order_by(
-            # Prefer explicitly active, then in-window planned, then latest start.
             models_order_active_first(),
             "-start_date",
         )
@@ -82,8 +85,6 @@ def get_active_examination_session(tenant):
 
 
 def models_order_active_first():
-    from django.db.models import Case, IntegerField, Value, When
-
     return Case(
         When(status=EXAMINATION_SESSION_ACTIVE, then=Value(0)),
         default=Value(1),
@@ -91,71 +92,146 @@ def models_order_active_first():
     )
 
 
+def period_is_previous(period_type: str, instance) -> bool:
+    """
+    True when a period has ended and is subject to previous-period lock.
+
+    Exam sessions are completely exempted while open; they only become previous/locked
+    once BOTH the exam session has ended AND its parent term / academic year has ended.
+    """
+    if instance is None:
+        return False
+    today = _today()
+
+    if period_type == "academic_year":
+        return bool(not instance.is_current and instance.end_date and instance.end_date < today)
+
+    if period_type == "term":
+        return bool(not instance.is_current and instance.end_date and instance.end_date < today)
+
+    if period_type == "examination_session":
+        if exam_session_is_open(instance):
+            return False
+        session_ended = instance.status == EXAMINATION_SESSION_CLOSED or bool(
+            instance.end_date and instance.end_date < today
+        )
+        if not session_ended:
+            return False
+        if instance.term_id and instance.term is not None:
+            return period_is_previous("term", instance.term)
+        if instance.academic_year_id and instance.academic_year is not None:
+            return period_is_previous("academic_year", instance.academic_year)
+        return False
+
+    return False
+
+
+def validate_academic_year_payload(*, tenant, attrs: dict, instance=None) -> None:
+    start_date = attrs.get("start_date", getattr(instance, "start_date", None))
+    end_date = attrs.get("end_date", getattr(instance, "end_date", None))
+    is_current = attrs.get("is_current", getattr(instance, "is_current", False))
+
+    if start_date and end_date and start_date > end_date:
+        raise ValidationError({"end_date": "End date cannot be earlier than start date."})
+
+    if is_current and tenant is not None:
+        today = _today()
+        if not (start_date and end_date and start_date <= today <= end_date):
+            raise ValidationError({
+                "is_current": (
+                    "Only an academic year whose dates cover today "
+                    f"({today:%d %b %Y}) can be marked as current."
+                ),
+            })
+        existing = AcademicYear.objects.filter(
+            tenant=tenant, is_deleted=False, is_current=True,
+        )
+        if instance is not None:
+            existing = existing.exclude(pk=instance.pk)
+        other = existing.first()
+        if other is not None:
+            raise ValidationError({
+                "is_current": (
+                    f"Only one academic year can be current at a time. "
+                    f"End or unmark “{other.name}” first."
+                ),
+            })
+
+
+def validate_term_payload(*, tenant, attrs: dict, instance=None) -> None:
+    academic_year = attrs.get("academic_year", getattr(instance, "academic_year", None))
+    start_date = attrs.get("start_date", getattr(instance, "start_date", None))
+    end_date = attrs.get("end_date", getattr(instance, "end_date", None))
+    is_current = attrs.get("is_current", getattr(instance, "is_current", False))
+
+    if start_date and end_date and start_date > end_date:
+        raise ValidationError({"end_date": "End date cannot be earlier than start date."})
+
+    if academic_year is not None and start_date and end_date:
+        if start_date < academic_year.start_date or end_date > academic_year.end_date:
+            raise ValidationError({
+                "start_date": (
+                    f"Term dates must fall within academic year “{academic_year.name}” "
+                    f"({academic_year.start_date:%d %b %Y} – {academic_year.end_date:%d %b %Y})."
+                ),
+            })
+
+    if is_current and tenant is not None:
+        today = _today()
+        if not (start_date and end_date and start_date <= today <= end_date):
+            raise ValidationError({
+                "is_current": (
+                    "Only a term whose dates cover today "
+                    f"({today:%d %b %Y}) can be marked as current."
+                ),
+            })
+        if academic_year is not None and not academic_year.is_current:
+            raise ValidationError({
+                "is_current": (
+                    f"Academic year “{academic_year.name}” must be marked as current "
+                    "before marking one of its terms as current."
+                ),
+            })
+        existing = Term.objects.filter(
+            tenant=tenant, is_deleted=False, is_current=True,
+        )
+        if instance is not None:
+            existing = existing.exclude(pk=instance.pk)
+        other = existing.first()
+        if other is not None:
+            raise ValidationError({
+                "is_current": (
+                    f"Only one term can be current at a time. "
+                    f"End or unmark “{other.name}” first."
+                ),
+            })
+
+
 def academic_year_creation_blocked(tenant) -> tuple[bool, AcademicYear | None]:
-    active = get_active_academic_year(tenant)
-    if active is None:
-        return False, None
-    return True, active
+    # Planning future/next academic years is allowed while one is current.
+    return False, None
 
 
 def term_creation_blocked(tenant) -> tuple[bool, Term | None]:
-    active = get_active_term(tenant)
-    if active is None:
-        return False, None
-    return True, active
+    # Planning future/next terms is allowed while one is current.
+    return False, None
 
 
 def examination_session_creation_blocked(tenant) -> tuple[bool, object | None]:
-    active = get_active_examination_session(tenant)
-    if active is None:
-        return False, None
-    return True, active
+    # Planning future exam sessions is allowed; only one session can be active at a time.
+    return False, None
 
 
 def assert_can_create_academic_year(tenant) -> None:
-    blocked, active = academic_year_creation_blocked(tenant)
-    if not blocked:
-        return
-    raise ValidationError({
-        "non_field_errors": [
-            f"Academic year “{active.name}” is still active "
-            f"(until {active.end_date:%d %b %Y}). "
-            "Close or end the current year before creating a new one. "
-            "Only a school admin can edit or close the current year early.",
-        ],
-        "active_record_id": str(active.id),
-    })
+    return None
 
 
 def assert_can_create_term(tenant) -> None:
-    blocked, active = term_creation_blocked(tenant)
-    if not blocked:
-        return
-    year_label = active.academic_year.name if active.academic_year_id else "the current year"
-    raise ValidationError({
-        "non_field_errors": [
-            f"Term “{active.name}” ({year_label}) is still active "
-            f"(until {active.end_date:%d %b %Y}). "
-            "Close the current term before creating a new one. "
-            "Only a school admin can edit or close the current term early.",
-        ],
-        "active_record_id": str(active.id),
-    })
+    return None
 
 
 def assert_can_create_examination_session(tenant) -> None:
-    blocked, active = examination_session_creation_blocked(tenant)
-    if not blocked:
-        return
-    raise ValidationError({
-        "non_field_errors": [
-            f"Exam period “{active.name}” is still active "
-            f"(until {active.end_date:%d %b %Y}, status: {active.status}). "
-            "Close or end the current exam period before creating a new one. "
-            "Only a school admin can edit, close, or change exam period status.",
-        ],
-        "active_record_id": str(active.id),
-    })
+    return None
 
 
 def assert_active_term_for_timetable(tenant) -> Term:
@@ -172,16 +248,13 @@ def assert_active_term_for_timetable(tenant) -> Term:
 def build_singleton_list_meta(*, tenant, kind: str) -> dict:
     if kind == "academic_year":
         active = get_active_academic_year(tenant)
-        blocked, _ = academic_year_creation_blocked(tenant)
         label = "academic year"
     elif kind == "term":
         active = get_active_term(tenant)
-        blocked, _ = term_creation_blocked(tenant)
         label = "term"
     elif kind in ("examination_session", "exam_period", "exam_session"):
         kind = "examination_session"
         active = get_active_examination_session(tenant)
-        blocked, _ = examination_session_creation_blocked(tenant)
         label = "exam period"
     else:
         return {}
@@ -192,7 +265,6 @@ def build_singleton_list_meta(*, tenant, kind: str) -> dict:
             "creation_locked": False,
             "lock_reason": "",
             "singleton_type": kind,
-            # Filled by list mixin for the requesting user
             "school_admin_can_manage": False,
             "can_mutate": False,
             "can_edit": False,
@@ -232,20 +304,11 @@ def build_singleton_list_meta(*, tenant, kind: str) -> dict:
             "is_current": active.is_current,
         }
 
-    lock_reason = ""
-    if blocked:
-        lock_reason = (
-            f"The current {label} “{active.name}” is still in progress. "
-            f"A new {label} can be created after {active.end_date:%d %b %Y}. "
-            "Only a school admin can edit, close, or change the status of this record."
-        )
-
     return {
         "active_record": active_payload,
-        "creation_locked": blocked,
-        "lock_reason": lock_reason,
+        "creation_locked": False,
+        "lock_reason": "",
         "singleton_type": kind,
-        # Filled by list mixin for the requesting user
         "school_admin_can_manage": False,
         "can_mutate": False,
         "can_edit": False,

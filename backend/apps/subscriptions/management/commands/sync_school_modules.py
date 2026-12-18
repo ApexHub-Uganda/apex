@@ -9,10 +9,8 @@ from apps.subscriptions.services import (
     assign_plan_features,
     build_plan_feature_flags,
     invalidate_all_subscription_caches,
-    invalidate_tenant_cache,
 )
 from apps.subscriptions.seed_features import seed_feature_catalog
-from apps.tenants.models import Tenant
 
 
 class Command(BaseCommand):
@@ -52,8 +50,6 @@ class Command(BaseCommand):
                 plan.save(update_fields=["feature_flags", "updated_at"])
 
         invalidate_all_subscription_caches()
-        for tenant in Tenant.objects.all():
-            invalidate_tenant_cache(str(tenant.id))
 
         self.stdout.write(self.style.SUCCESS(
             f"Synced {len(SCHOOL_MODULES)} modules. Tenant caches cleared.",

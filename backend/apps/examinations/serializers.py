@@ -89,20 +89,82 @@ WORKFLOW_READ_ONLY = [
 class ExaminationSessionSerializer(serializers.ModelSerializer):
     academic_year_name = serializers.CharField(source="academic_year.name", read_only=True)
     term_name = serializers.CharField(source="term.name", read_only=True)
+    is_previous = serializers.SerializerMethodField()
+    is_open = serializers.SerializerMethodField()
 
     class Meta:
         model = ExaminationSession
         fields = "__all__"
         read_only_fields = READ_ONLY
 
-    def validate(self, attrs: dict) -> dict:
-        if self.instance is None:
-            from apps.academics.singleton import assert_can_create_examination_session
+    def get_is_previous(self, obj) -> bool:
+        from apps.academics.singleton import period_is_previous
 
-            request = self.context.get("request")
-            tenant = getattr(request.user, "tenant", None) if request else None
-            if tenant is not None:
-                assert_can_create_examination_session(tenant)
+        return period_is_previous("examination_session", obj)
+
+    def get_is_open(self, obj) -> bool:
+        from apps.academics.singleton import exam_session_is_open
+
+        return exam_session_is_open(obj)
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            mutable = dict(data)
+            for key in ("term", "academic_year"):
+                if mutable.get(key) == "":
+                    mutable[key] = None
+            data = mutable
+        return super().to_internal_value(data)
+
+    def validate(self, attrs: dict) -> dict:
+        from django.utils import timezone
+        from apps.examinations.constants import EXAMINATION_SESSION_ACTIVE, EXAMINATION_SESSION_PLANNED
+
+        request = self.context.get("request")
+        tenant = getattr(request.user, "tenant", None) if request else None
+        academic_year = attrs.get("academic_year", getattr(self.instance, "academic_year", None))
+        term = attrs.get("term", getattr(self.instance, "term", None))
+        start_date = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end_date = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        status_val = attrs.get("status", getattr(self.instance, "status", EXAMINATION_SESSION_PLANNED))
+
+        if start_date and end_date and start_date > end_date:
+            raise serializers.ValidationError({"end_date": "End date cannot be earlier than start date."})
+
+        if term is not None and academic_year is not None and term.academic_year_id != academic_year.id:
+            raise serializers.ValidationError({
+                "term": f"Selected term “{term.name}” does not belong to academic year “{academic_year.name}”.",
+            })
+
+        today = timezone.now().date()
+        will_be_active = status_val == EXAMINATION_SESSION_ACTIVE or (
+            status_val == EXAMINATION_SESSION_PLANNED
+            and start_date is not None
+            and start_date <= today
+            and (end_date is None or end_date >= today)
+        )
+        if status_val == EXAMINATION_SESSION_ACTIVE and end_date is not None and end_date < today:
+            raise serializers.ValidationError({
+                "end_date": "Extend the end date to today or a future date before activating this exam period.",
+            })
+
+        if will_be_active and tenant is not None:
+            active_qs = ExaminationSession.objects.filter(
+                tenant=tenant,
+                is_deleted=False,
+                status=EXAMINATION_SESSION_ACTIVE,
+            )
+            if self.instance is not None:
+                active_qs = active_qs.exclude(pk=self.instance.pk)
+            other = active_qs.first()
+            if other is not None:
+                raise serializers.ValidationError({
+                    "status": (
+                        f"Exam period “{other.name}” is currently active. "
+                        "Close it before activating another exam period."
+                    ),
+                })
+
         return attrs
 
 

@@ -312,8 +312,9 @@ def get_user_feature_permissions(tenant, user) -> dict[str, dict[str, bool]]:
 
         result: dict[str, dict[str, bool]] = {}
         for module in get_tenant_module_menu(tenant):
-            for child in module.get("children", []):
-                result[child["feature_key"]] = {"can_read": True, "can_write": True}
+            keys = module.get("feature_keys") or [child["feature_key"] for child in module.get("children", [])]
+            for feature_key in keys:
+                result[feature_key] = {"can_read": True, "can_write": True}
         return result
     from apps.academics.scoping import get_academic_context
     from apps.tenants.role_feature_defaults import merge_class_teacher_feature_permissions
@@ -446,10 +447,13 @@ def _delete_feature_permissions_for_module(tenant, role: str, module_key: str) -
     from apps.subscriptions.services import get_tenant_module_menu
 
     child_keys = {
-        child["feature_key"]
+        feature_key
         for module in get_tenant_module_menu(tenant)
         if module["key"] == module_key
-        for child in module.get("children", [])
+        for feature_key in (
+            module.get("feature_keys")
+            or [child["feature_key"] for child in module.get("children", [])]
+        )
     }
     if not child_keys:
         return 0

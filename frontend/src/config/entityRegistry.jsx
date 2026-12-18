@@ -47,10 +47,12 @@ export const ENTITY_REGISTRY = {
       { key: 'end_date', label: 'Ends', accessor: 'end_date' },
       {
         key: 'is_current',
-        label: 'Current',
+        label: 'Status',
         render: (row) => (row.is_current
           ? <span className="badge text-bg-primary-subtle border text-primary">Current</span>
-          : '—'),
+          : row.is_previous
+            ? <span className="badge text-bg-secondary-subtle border text-secondary">Previous (Locked)</span>
+            : <span className="badge text-bg-light border text-muted">Upcoming</span>),
       },
     ],
     formFields: [
@@ -334,6 +336,7 @@ export const ENTITY_REGISTRY = {
     subtitle: 'Students enrolled through the admissions pipeline',
     backLink: { to: '/school-admin/admissions', label: 'Admissions' },
     creatable: false,
+    allowEdit: false,
     deletable: false,
     columns: [
       { key: 'full_name', label: 'Student', accessor: 'full_name', sortable: true },

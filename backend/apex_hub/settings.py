@@ -220,11 +220,21 @@ if TRUST_PROXY_HEADERS:
 # Redis & Cache
 REDIS_URL = env("REDIS_URL", default="redis://localhost:6379/0")
 USE_REDIS_CACHE = env.bool("USE_REDIS_CACHE", default=False)
+CACHE_ENVIRONMENT = env(
+    "APEX_ENV",
+    default="development" if DEBUG else "production",
+).strip().lower()
+CACHE_KEY_PREFIX = env(
+    "CACHE_KEY_PREFIX",
+    default=f"apexhub:{CACHE_ENVIRONMENT}",
+)
 
-if "pytest" in sys.modules or DEBUG or not USE_REDIS_CACHE or "runserver" in sys.argv:
+if "pytest" in sys.modules or not USE_REDIS_CACHE:
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "KEY_PREFIX": CACHE_KEY_PREFIX,
+            "VERSION": 1,
         }
     }
 else:
@@ -232,6 +242,8 @@ else:
         "default": {
             "BACKEND": "django.core.cache.backends.redis.RedisCache",
             "LOCATION": REDIS_URL,
+            "KEY_PREFIX": CACHE_KEY_PREFIX,
+            "VERSION": 1,
             "OPTIONS": {
                 "protocol": 2,  # Direct parameter for Django built-in RedisCache
             },
@@ -241,6 +253,10 @@ else:
 # Celery
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/1")
 CELERY_RESULT_BACKEND = REDIS_URL
+CELERY_TASK_DEFAULT_QUEUE = env(
+    "CELERY_TASK_DEFAULT_QUEUE",
+    default=f"apexhub_{CACHE_ENVIRONMENT.replace('-', '_')}",
+)
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
@@ -304,6 +320,7 @@ REST_FRAMEWORK = {
         "google_nonce": "20/hour",
         "google_login": "10/minute",
         "google_link": "10/minute",
+        "tenant_report": env("TENANT_REPORT_RATE", default="20/minute"),
     },
 }
 

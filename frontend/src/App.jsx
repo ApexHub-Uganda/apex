@@ -96,11 +96,12 @@ const PendingApproval = lazy(() => import('./pages/shared/PendingApproval'));
 const Maintenance = lazy(() => import('./pages/shared/Maintenance'));
 import { MaintenanceProvider } from './context/MaintenanceContext';
 import FeatureGate from './components/FeatureGate';
+import ModuleHubGate from './components/ModuleHubGate';
 import AppToaster from './components/AppToaster';
 import CookieConsent from './components/CookieConsent';
 import { SCHOOL_ROUTE_FEATURES } from './config/featureRoutes';
 import { renderModuleHubRoutes, renderChildSubRoutes } from './config/schoolAdminRoutes';
-import { ApexLoader } from './components/ApexLoader';
+import { PageLoader } from './components/ApexLoader';
 const HomeEntry = lazy(() => import('./pages/landing/HomeEntry'));
 const TermsPage = lazy(() => import('./pages/landing/TermsPage'));
 const AdmissionPortal = lazy(() => import('./pages/applicant/AdmissionPortal'));
@@ -124,7 +125,7 @@ const queryClient = new QueryClient({
 
 function AppRoutes() {
   return (
-    <Suspense fallback={<ApexLoader label="Loading…" />}>
+    <Suspense fallback={<PageLoader fullScreen label="Loading…" />}>
       <Routes>
       {/* Auth routes */}
       <Route element={<AuthLayout />}>
@@ -140,7 +141,7 @@ function AppRoutes() {
       </Route>
 
       <Route path="/maintenance" element={<Maintenance />} />
-      <Route path="/apply/*" element={<Suspense fallback={<ApexLoader />}><AdmissionPortal /></Suspense>} />
+      <Route path="/apply/*" element={<Suspense fallback={<PageLoader fullScreen />}><AdmissionPortal /></Suspense>} />
 
       {/* Super Admin portal */}
       <Route
@@ -183,7 +184,7 @@ function AppRoutes() {
         <Route path="students/new" element={<Gated featureKey="student_management"><StudentWorkspace /></Gated>} />
         <Route path="students/:studentId" element={<Gated featureKey="student_management"><StudentWorkspace /></Gated>} />
         <Route path="admissions/applications" element={<Gated featureKey="admissions"><AdmissionManagement /></Gated>} />
-        <Route path="admissions/configuration" element={<ProtectedRoute roles={['school_admin', 'super_admin']}><Gated featureKey="admissions"><AdmissionConfiguration /></Gated></ProtectedRoute>} />
+        <Route path="admissions/configuration" element={<Gated featureKey="admission_setup"><AdmissionConfiguration /></Gated>} />
         <Route path="parents" element={<Gated featureKey="parent_management"><Parents /></Gated>} />
         <Route path="parents/new" element={<Gated featureKey="parent_management"><ParentWorkspace /></Gated>} />
         <Route path="parents/:parentId" element={<Gated featureKey="parent_management"><ParentWorkspace /></Gated>} />
@@ -252,7 +253,8 @@ function AppRoutes() {
         <Route path="hostel" element={<Gated featureKey={SCHOOL_ROUTE_FEATURES.hostel}><Hostel /></Gated>} />
         <Route path="transport" element={<Gated featureKey={SCHOOL_ROUTE_FEATURES.transport}><Transport /></Gated>} />
         <Route path="inventory" element={<Gated featureKey={SCHOOL_ROUTE_FEATURES.inventory}><Inventory /></Gated>} />
-        <Route path="hr" element={<Gated featureKey={SCHOOL_ROUTE_FEATURES.hr}><HR /></Gated>} />
+        <Route path="hr" element={<ModuleHubGate moduleKey="human_resource"><HR /></ModuleHubGate>} />
+        <Route path="core/departments" element={<Navigate to="/school-admin/hr/departments" replace />} />
         <Route path="hr/staffs" element={<Gated featureKey="staff_management"><HRStaffs /></Gated>} />
         <Route path="hr/staffs/new" element={<Gated featureKey="staff_management"><StaffWorkspace /></Gated>} />
         <Route path="hr/staffs/:staffId" element={<Gated featureKey="staff_management"><StaffWorkspace /></Gated>} />
@@ -324,23 +326,13 @@ function AppRoutes() {
 
       {/* Marketing landing — entry point for all visitors */}
       <Route path="/" element={(
-        <Suspense fallback={(
-          <div className="min-vh-100 d-flex align-items-center justify-content-center">
-            <ApexLoader label="Loading…" />
-          </div>
-        )}
-        >
+        <Suspense fallback={<PageLoader fullScreen label="Loading…" />}>
           <HomeEntry />
         </Suspense>
       )}
       />
       <Route path="/terms" element={(
-        <Suspense fallback={(
-          <div className="min-vh-100 d-flex align-items-center justify-content-center">
-            <ApexLoader label="Loading…" />
-          </div>
-        )}
-        >
+        <Suspense fallback={<PageLoader fullScreen label="Loading…" />}>
           <TermsPage />
         </Suspense>
       )}

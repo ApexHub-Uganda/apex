@@ -9,14 +9,12 @@ export const SCHOOL_MODULES = [
     // School Settings, Roles & Permissions, Delete User are core platform capabilities
     // (not plan-sellable modules) — see CORE_FEATURE_KEYS / school-admin settings nav.
     feature_keys: [
-      'student_management', 'parent_management', 'staff_management', 'departments',
+      'student_management', 'parent_management',
       'user_accounts', 'multi_campus_support',
     ],
     children: [
       { feature_key: 'student_management', label: 'Students', path: '/school-admin/students', icon: 'FiUsers' },
       { feature_key: 'parent_management', label: 'Parents & Guardians', path: '/school-admin/parents', icon: 'FiUsers' },
-      { feature_key: 'staff_management', label: 'Staff', path: '/school-admin/staff', icon: 'FiBriefcase' },
-      { feature_key: 'departments', label: 'Departments', path: '/school-admin/core/departments', icon: 'FiLayers' },
       { feature_key: 'user_accounts', label: 'User Accounts', path: '/school-admin/core/user-accounts', icon: 'FiUser' },
       { feature_key: 'multi_campus_support', label: 'Multi-campus', path: '/school-admin/core/campuses', icon: 'FiMapPin' },
     ],
@@ -28,7 +26,7 @@ export const SCHOOL_MODULES = [
     path: '/school-admin/academics',
     sort_order: 1,
     feature_keys: [
-      'teacher_workspace', 'academic_years', 'terms', 'classes', 'streams', 'departments',
+      'teacher_workspace', 'academic_years', 'terms', 'classes', 'streams',
       'subjects', 'subject_assignment', 'grading', 'student_promotion', 'homework',
       'assignments', 'timetables', 'periods', 'classrooms', 'class_teacher_tools',
       'hod_workspace', 'dos_workspace', 'teacher_assignments', 'class_notices',
@@ -39,14 +37,9 @@ export const SCHOOL_MODULES = [
       { feature_key: 'academic_years', label: 'Academic Years', path: '/school-admin/academics/years', icon: 'FiCalendar' },
       { feature_key: 'terms', label: 'Terms', path: '/school-admin/academics/terms', icon: 'FiCalendar' },
       { feature_key: 'classes', label: 'Classes', path: '/school-admin/classes', icon: 'FiBook' },
-      { feature_key: 'departments', label: 'Departments', path: '/school-admin/core/departments', icon: 'FiLayers' },
       { feature_key: 'subjects', label: 'Subjects', path: '/school-admin/academics/subjects', icon: 'FiBookOpen' },
-      { feature_key: 'subject_assignment', label: 'Teacher Assignments', path: '/school-admin/academics/subject-assignments', icon: 'FiUserCheck' },
+      { feature_key: 'subject_assignment', label: 'Subject Assignments', path: '/school-admin/academics/subject-assignments', icon: 'FiUserCheck' },
       { feature_key: 'grading', label: 'Grading', path: '/school-admin/academics/grading', icon: 'FiAward' },
-      { feature_key: 'student_promotion', label: 'Student Promotion', path: '/school-admin/examinations/assessments', icon: 'FiTrendingUp' },
-      { feature_key: 'report_cards', label: 'Report Cards', path: '/school-admin/academics/report-cards', icon: 'FiFileText' },
-      { feature_key: 'class_report_cards', label: 'Class Broadsheets', path: '/school-admin/academics/report-cards', icon: 'FiFileText' },
-      { feature_key: 'result_processing', label: 'Results', path: '/school-admin/examinations/results', icon: 'FiCheckCircle' },
       { feature_key: 'homework', label: 'Homework', path: '/school-admin/academics/homework', icon: 'FiEdit' },
       { feature_key: 'assignments', label: 'Assignments', path: '/school-admin/academics/assignments', icon: 'FiFileText' },
       { feature_key: 'timetables', label: 'Timetables', path: '/school-admin/academics/timetable/wizard', icon: 'FiClock' },
@@ -56,7 +49,6 @@ export const SCHOOL_MODULES = [
       { feature_key: 'hod_workspace', label: 'HoD Workspace', path: '/school-admin/academics/hod', icon: 'FiLayers' },
       { feature_key: 'dos_workspace', label: 'DoS Workspace', path: '/school-admin/academics/dos', icon: 'FiAward' },
       { feature_key: 'dos_workspace', label: 'DoS Analytics & UNEB', path: '/school-admin/academics/dos-ops', icon: 'FiBarChart2' },
-      { feature_key: 'teacher_assignments', label: 'Teacher Assignments', path: '/school-admin/academics/subject-assignments', icon: 'FiUserCheck' },
       { feature_key: 'class_notices', label: 'Class Notices', path: '/school-admin/academics/class-notices', icon: 'FiBell' },
       { feature_key: 'discipline_remarks', label: 'Discipline Remarks', path: '/school-admin/academics/discipline', icon: 'FiAlertCircle' },
     ],
@@ -68,12 +60,12 @@ export const SCHOOL_MODULES = [
     path: '/school-admin/admissions',
     sort_order: 2,
     feature_keys: [
-      'admissions', 'admitted_students', 'admission_vacancies',
+      'admissions', 'admission_setup', 'admitted_students', 'admission_vacancies',
       'student_documents', 'medical_records',
     ],
     children: [
       { feature_key: 'admissions', label: 'Applications', path: '/school-admin/admissions/applications', icon: 'FiUserPlus' },
-      { feature_key: 'admissions', label: 'Admission setup', path: '/school-admin/admissions/configuration', icon: 'FiSettings' },
+      { feature_key: 'admission_setup', label: 'Admission setup', path: '/school-admin/admissions/configuration', icon: 'FiSettings' },
       { feature_key: 'admitted_students', label: 'Admitted Students', path: '/school-admin/admissions/admitted', icon: 'FiCheckCircle' },
       { feature_key: 'admission_vacancies', label: 'Advertise', path: '/school-admin/admissions/advertise', icon: 'FiRadio' },
       { feature_key: 'student_documents', label: 'Student Documents', path: '/school-admin/admissions/documents', icon: 'FiFile' },

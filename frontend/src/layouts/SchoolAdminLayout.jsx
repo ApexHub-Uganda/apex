@@ -86,9 +86,7 @@ export function SchoolAdminLayout() {
               transition={{ duration: 0.2 }}
             >
               {tenantLoading && !tenant ? (
-                <div className="py-5 text-center">
-                  <PageLoader label="Loading…" compact />
-                </div>
+                <PageLoader fullScreen label="Loading…" />
               ) : (
                 <>
                   {!isSchoolSuspended && <SchoolContextBanner />}
@@ -117,7 +115,7 @@ export function SchoolAdminLayout() {
             </motion.div>
           </AnimatePresence>
         </main>
-        <div className="px-3 px-lg-4 py-2 text-end"><PrivacyFooterLinks /></div>
+        <div className="apex-dashboard-privacy-footer"><PrivacyFooterLinks /></div>
       </div>
     </div>
   );
